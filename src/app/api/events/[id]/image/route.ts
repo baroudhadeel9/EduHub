@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const CLOUD_FALLBACK = "https://api.gazaeduhub.com/api";
+const IS_LOCAL_ISOLATED =
+  process.env.NODE_ENV === "development" ||
+  process.env.DISABLE_CLOUD_FALLBACK === "true";
 const BACKEND_TARGET =
   process.env.BACKEND_API_URL ||
-  (process.env.NODE_ENV === "development"
+  (IS_LOCAL_ISOLATED
     ? "http://127.0.0.1:8000/api"
     : CLOUD_FALLBACK);
 
@@ -22,7 +25,11 @@ export async function GET(
 
   try {
     let res = await fetch(targetUrl, { cache: "no-store" });
-    if (!res.ok && (targetUrl.includes("127.0.0.1") || targetUrl.includes("localhost"))) {
+    if (
+      !IS_LOCAL_ISOLATED &&
+      !res.ok &&
+      (targetUrl.includes("127.0.0.1") || targetUrl.includes("localhost"))
+    ) {
       try {
         res = await fetch(`${CLOUD_FALLBACK}/events/${id}/image`, { cache: "no-store" });
       } catch {}

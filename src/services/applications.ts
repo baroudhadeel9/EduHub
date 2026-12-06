@@ -1,6 +1,10 @@
 import { MembershipApplication, ApplicationStatus } from "@/components/admin/applications/data";
 
-const REMOTE_API_URL = "https://eduhub-api-uz1z.onrender.com/api";
+const REMOTE_API_URL =
+  process.env.NODE_ENV === "development" ||
+  process.env.DISABLE_CLOUD_FALLBACK === "true"
+    ? "http://127.0.0.1:8000/api"
+    : "https://eduhub-api-uz1z.onrender.com/api";
 
 const API_BASE_URL =
   typeof window !== "undefined"
