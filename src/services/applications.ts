@@ -1388,17 +1388,31 @@ export interface RenewMemberQuotaResponse {
   };
 }
 
+export interface RenewMemberQuotaPayload {
+  force?: boolean;
+  expected_month_year?: string;
+}
+
 /**
  * Explicitly approve and renew a member's monthly quota cycle by Admin (25h student / 30h freelancer)
  */
 export async function renewMemberQuotaApi(
-  id: string | number
+  id: string | number,
+  options?: { force?: boolean; expectedMonthYear?: string }
 ): Promise<RenewMemberQuotaResponse> {
+  const body: RenewMemberQuotaPayload = {
+    force: Boolean(options?.force),
+  };
+  if (options?.expectedMonthYear) {
+    body.expected_month_year = options.expectedMonthYear;
+  }
+
   const response = await fetch(`${API_BASE_URL}/admin/members/${id}/quota/renew`, {
     method: "POST",
     headers: getAdminHeaders({
       "Content-Type": "application/json",
     }),
+    body: JSON.stringify(body),
   });
 
   const result = await safeJsonParse<RenewMemberQuotaResponse>(response);

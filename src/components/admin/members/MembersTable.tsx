@@ -54,7 +54,10 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
     setRenewalFeedback(null);
 
     try {
-      const res = await renewMemberQuotaApi(memberToRenew.id);
+      const res = await renewMemberQuotaApi(memberToRenew.id, {
+        force: true,
+        expectedMonthYear: memberToRenew.currentMonthYear,
+      });
       const updated = res.data;
       if (updated) {
         setMembers((prev) =>
@@ -69,6 +72,7 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                   renewalDate: updated.renewal_date,
                   isRenewalDue: false,
                   renewalStatus: updated.renewal_status ?? "active",
+                  currentMonthYear: updated.month_year,
                 }
               : mem
           )
@@ -173,6 +177,12 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
             isRenewalDue: Boolean(d.is_renewal_due),
             renewalStatus: typeof d.renewal_status === "string" ? d.renewal_status : undefined,
             renewalHours: Number(d.renewal_hours ?? (memberType === "freelancer" ? 30 : 25)),
+            currentMonthYear:
+              typeof d.current_month_year === "string"
+                ? d.current_month_year
+                : (typeof (d.current_quota as Record<string, unknown> | undefined)?.month === "string"
+                    ? String((d.current_quota as Record<string, unknown>).month)
+                    : undefined),
             history: (d.history as MemberRecord["history"]) || [],
           };
         });
@@ -544,7 +554,7 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                     onClick={() => setSelectedMemberId(member.id)}
                     className="hover:bg-slate-50/80 transition-colors cursor-pointer group"
                   >
-                    {/* Member Name, Email, Renewal Action & Specialty */}
+                    {/* Member Name, Email, Renewal Box & Specialty */}
                     <td className="py-3.5 px-4">
                       <div className="flex items-start justify-between gap-2.5">
                         <div className="flex items-center gap-3 min-w-0">
@@ -553,12 +563,25 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                           >
                             {member.avatarLetter}
                           </div>
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">
-                                {member.name}
-                              </span>
-                              {member.status !== "suspended" && (
+                          <div className="space-y-1 min-w-0">
+                            <div className="font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">
+                              {member.name}
+                            </div>
+                            <div className="text-[11px] text-slate-500 font-mono">
+                              {member.email}
+                            </div>
+                            <div className="text-[11px] text-slate-400 font-normal line-clamp-1 max-w-xs">
+                              {member.specialty}
+                            </div>
+                            {member.status !== "suspended" && (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className={`mt-1.5 inline-flex items-center gap-2 p-1.5 rounded-xl border shadow-2xs ${
+                                  member.isRenewalDue
+                                    ? "bg-emerald-50 border-emerald-300"
+                                    : "bg-slate-50 border-slate-200/90"
+                                }`}
+                              >
                                 <button
                                   type="button"
                                   disabled={renewing && memberToRenew?.id === member.id}
@@ -572,27 +595,32 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                                       ? `تجديد الحصة للعضو (${member.renewalHours ?? (member.type === "freelancer" ? 30 : 25)} ساعة)`
                                       : `Renew member quota (${member.renewalHours ?? (member.type === "freelancer" ? 30 : 25)}h)`
                                   }
-                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer shrink-0 shadow-2xs active:scale-95 ${
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer shrink-0 active:scale-95 ${
                                     member.isRenewalDue
-                                      ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600"
-                                      : "bg-emerald-50/80 hover:bg-emerald-100 text-emerald-800 border-emerald-200"
+                                      ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs"
+                                      : "bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200"
                                   }`}
                                 >
                                   <RefreshCw className="w-3 h-3 shrink-0" />
                                   <span>
                                     {isRTL
                                       ? `تجديد الحصة (${member.renewalHours ?? (member.type === "freelancer" ? 30 : 25)}س)`
-                                      : `Renew (${member.renewalHours ?? (member.type === "freelancer" ? 30 : 25)}h)`}
+                                      : `Renew Quota (${member.renewalHours ?? (member.type === "freelancer" ? 30 : 25)}h)`}
                                   </span>
                                 </button>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-slate-500 font-mono">
-                              {member.email}
-                            </div>
-                            <div className="text-[11px] text-slate-400 font-normal line-clamp-1 max-w-xs">
-                              {member.specialty}
-                            </div>
+                                {member.renewalDate && (
+                                  <span
+                                    className={`text-[10px] font-semibold font-mono px-1.5 ${
+                                      member.isRenewalDue ? "text-emerald-800 font-bold" : "text-slate-500"
+                                    }`}
+                                  >
+                                    {member.isRenewalDue
+                                      ? (isRTL ? "مستحق الآن" : "Due now")
+                                      : (isRTL ? `موعده: ${member.renewalDate}` : `Due: ${member.renewalDate}`)}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -791,6 +819,24 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
               </div>
             )}
 
+            {!memberToRenew.isRenewalDue && (
+              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300/90 text-xs text-amber-900 space-y-1 leading-relaxed">
+                <div className="flex items-center gap-2 font-extrabold text-amber-800">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>
+                    {isRTL
+                      ? "تنبيه: لم يحن موعد تجديد حصة هذا العضو بعد!"
+                      : "Notice: This member's renewal date has not arrived yet!"}
+                  </span>
+                </div>
+                <p className="font-semibold">
+                  {isRTL
+                    ? `موعد تجديده المجدول هو: ${memberToRenew.renewalDate || "غير محدد"}. إذا أكدت التجديد الآن سيتم تجديد حصته فوراً على أي حال.`
+                    : `Scheduled renewal date is: ${memberToRenew.renewalDate || "N/A"}. Confirming will renew their quota immediately anyway.`}
+                </p>
+              </div>
+            )}
+
             <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 space-y-2 text-xs text-slate-700 leading-relaxed">
               <p>
                 {isRTL ? "العضو:" : "Member:"}{" "}
@@ -827,7 +873,11 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                 type="button"
                 disabled={renewing}
                 onClick={handleConfirmRenewQuota}
-                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-md transition-all cursor-pointer flex items-center justify-center gap-2 disabled:bg-emerald-400"
+                className={`flex-1 py-2.5 rounded-xl text-white text-xs sm:text-sm font-bold shadow-md transition-all cursor-pointer flex items-center justify-center gap-2 ${
+                  !memberToRenew.isRenewalDue
+                    ? "bg-amber-600 hover:bg-amber-700 disabled:bg-amber-400"
+                    : "bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400"
+                }`}
               >
                 {renewing ? (
                   <>
@@ -839,8 +889,10 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                     <RefreshCw className="w-4 h-4" />
                     <span>
                       {isRTL
-                        ? `تجديد (${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 30 : 25)} ساعة)`
-                        : `Renew (${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 30 : 25)}h)`}
+                        ? !memberToRenew.isRenewalDue
+                          ? `تأكيد التجديد الآن (${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 30 : 25)}س)`
+                          : `تأكيد التجديد (${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 30 : 25)}س)`
+                        : `Confirm Renew (${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 30 : 25)}h)`}
                     </span>
                   </>
                 )}
