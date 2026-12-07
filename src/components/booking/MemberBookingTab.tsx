@@ -679,6 +679,12 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
         isOpen={changePassOpen}
         onClose={() => setChangePassOpen(false)}
         authToken={authToken}
+        onTokenUpdated={(newToken) => {
+          setAuthToken(newToken);
+          if (memberData) {
+            setMemberAuthSession({ token: newToken, member: memberData });
+          }
+        }}
       />
     </div>
   );

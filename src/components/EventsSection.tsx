@@ -69,7 +69,7 @@ export default function EventsSection() {
           desc: event.desc || event.description,
           dateBadge: event.dateBadge || event.event_date,
           tag: event.tag,
-          location: "مساحة إديوهب",
+          location: event.location || "مساحة إديوهب",
         };
       }
 
@@ -113,26 +113,27 @@ export default function EventsSection() {
         return false;
       });
 
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const anyEv = event as any;
+
       if (matched) {
         return {
           title: matched.title,
           desc: matched.desc,
           dateBadge: matched.dateBadge || formatEnglishDate(event.event_date || event.dateBadge),
           tag: matched.tag || event.tag,
-          location: "EduHub Space",
+          location: anyEv.location_en || event.location || "EduHub Space",
         };
       }
 
       const enDate = formatEnglishDate(event.event_date || event.dateBadge);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const anyEv = event as any;
 
       return {
         title: anyEv.title_en || event.title,
         desc: anyEv.desc_en || anyEv.description_en || event.desc || event.description,
         dateBadge: enDate || event.dateBadge,
         tag: anyEv.tag_en || event.tag,
-        location: "EduHub Space",
+        location: anyEv.location_en || event.location || "EduHub Space",
       };
     },
     [locale, t.eventsSection.items, formatEnglishDate]

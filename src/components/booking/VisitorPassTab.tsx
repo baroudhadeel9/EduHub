@@ -100,6 +100,11 @@ export default function VisitorPassTab() {
       !visDate ||
       !visReason.trim()
     ) {
+      setSubmitError(
+        isRTL
+          ? "يرجى تعبئة جميع الحقول المطلوبة لطلب تصريح الزيارة."
+          : "Please fill in all required visitor pass fields."
+      );
       return;
     }
 

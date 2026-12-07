@@ -1,4 +1,8 @@
 import { MembershipApplication, ApplicationStatus } from "@/components/admin/applications/data";
+import {
+  MEMBER_STORAGE_KEY,
+  MEMBER_SESSION_CHANGE_EVENT,
+} from "../components/events/eventRegistrationSession";
 
 const REMOTE_API_URL =
   process.env.NODE_ENV === "development" ||
@@ -663,8 +667,14 @@ export interface MemberLoginResponse {
   member: MemberData;
 }
 
-export const MEMBER_STORAGE_KEY = "eduhub_member_session";
+export { MEMBER_STORAGE_KEY, MEMBER_SESSION_CHANGE_EVENT };
 export const MEMBER_COOKIE_NAME = "eduhub_member_token";
+
+function notifyMemberSessionChanged() {
+  if (typeof window !== "undefined" && typeof Event !== "undefined") {
+    window.dispatchEvent(new Event(MEMBER_SESSION_CHANGE_EVENT));
+  }
+}
 
 export function setMemberAuthSession(data: { token: string; member: MemberData }) {
   if (typeof window !== "undefined") {
@@ -674,6 +684,7 @@ export function setMemberAuthSession(data: { token: string; member: MemberData }
       document.cookie = `${MEMBER_COOKIE_NAME}=${encodeURIComponent(
         data.token
       )}; path=/; max-age=604800; SameSite=Lax${secureFlag}`;
+      notifyMemberSessionChanged();
     } catch (e) {
       console.warn("Failed to save member auth session:", e);
     }
@@ -700,6 +711,7 @@ export function clearMemberAuthSession() {
       localStorage.removeItem(MEMBER_STORAGE_KEY);
       const secureFlag = window.location.protocol === "https:" ? "; Secure" : "";
       document.cookie = `${MEMBER_COOKIE_NAME}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; SameSite=Lax${secureFlag}`;
+      notifyMemberSessionChanged();
     } catch (e) {
       console.warn("Failed to clear member auth session:", e);
     }
@@ -1750,13 +1762,51 @@ let cachedOverviewData: {
 } | null = null;
 let cachedOverviewTime = 0;
 
-export async function getAdminOverviewApi() {
+function getGazaTodayDateString(): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Gaza",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  } catch {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  }
+}
+
+function isAttendeeInsideToday(att: Record<string, unknown>, todayStr: string): boolean {
+  const attDate = String(att.date || att.attendance_date || att.created_at || "").substring(0, 10);
+  const isToday = !attDate || attDate === todayStr;
+  if (!isToday) return false;
+
+  if (typeof att.status === "string" && att.status.trim() !== "") {
+    return att.status === "inside";
+  }
+
+  const arrivalRaw = typeof att.arrival_time === "string" ? att.arrival_time.trim() : "";
+  const departureRaw = typeof att.departure_time === "string" ? att.departure_time.trim() : "";
+  const hasArrival = Boolean(arrivalRaw && arrivalRaw !== "لم يسجل بعد" && arrivalRaw !== "Not recorded");
+  const hasDeparture = Boolean(
+    departureRaw &&
+      departureRaw !== "-" &&
+      departureRaw !== "داخل المساحة الآن" &&
+      departureRaw !== "Inside space now"
+  );
+
+  const hasCheckIn = Boolean(att.check_in || att.checkIn || att.check_in_time || hasArrival);
+  const hasCheckOut = Boolean(att.check_out || att.checkOut || att.check_out_time || hasDeparture);
+  return hasCheckIn && !hasCheckOut;
+}
+
+export async function getAdminOverviewApi(forceRefresh: boolean = false) {
   const now = Date.now();
-  if (cachedOverviewData && now - cachedOverviewTime < 4000) {
+  if (!forceRefresh && cachedOverviewData && now - cachedOverviewTime < 4000) {
     return cachedOverviewData;
   }
 
-  if (overviewInFlightPromise) {
+  if (overviewInFlightPromise && !forceRefresh) {
     return overviewInFlightPromise;
   }
 
@@ -1773,7 +1823,7 @@ export async function getAdminOverviewApi() {
         if (response.ok) {
           hasOverviewEndpoint = true;
           const result = await response.json();
-          const todayStr = new Date().toISOString().split("T")[0];
+          const todayStr = getGazaTodayDateString();
 
           // Verify actual active attendance for TODAY to fix backend stale/seeded count
           try {
@@ -1784,13 +1834,7 @@ export async function getAdminOverviewApi() {
                 ? (attRaw as Record<string, unknown>[])
                 : [];
 
-            const realInsideToday = attList.filter((att) => {
-              const hasCheckIn = Boolean(att.check_in || att.checkIn || att.check_in_time);
-              const hasCheckOut = Boolean(att.check_out || att.checkOut || att.check_out_time);
-              const attDate = String(att.date || att.attendance_date || att.created_at || "").substring(0, 10);
-              const isToday = !attDate || attDate === todayStr;
-              return isToday && hasCheckIn && !hasCheckOut;
-            }).length;
+            const realInsideToday = attList.filter((att) => isAttendeeInsideToday(att, todayStr)).length;
 
             if (result && typeof result === "object") {
               if (result.topCards) {
@@ -1816,7 +1860,7 @@ export async function getAdminOverviewApi() {
 
     // 2. Synthesize real live metrics directly from active backend endpoints
     try {
-      const todayStr = new Date().toISOString().split("T")[0];
+      const todayStr = getGazaTodayDateString();
       const [applicationsRes, visitorsRes, attendanceRes, membersRes, bookingsRes] = await Promise.allSettled([
         getAdminMembershipApplications().catch(() => []),
         getAdminVisitorRequestsApi().catch(() => []),
@@ -1853,13 +1897,7 @@ export async function getAdminOverviewApi() {
           ? (attendanceRaw as Record<string, unknown>[])
           : [];
 
-      const insideAttendees = attendanceList.filter((att) => {
-        const hasCheckIn = Boolean(att.check_in || att.checkIn || att.check_in_time);
-        const hasCheckOut = Boolean(att.check_out || att.checkOut || att.check_out_time);
-        const attDate = String(att.date || att.attendance_date || att.created_at || "").substring(0, 10);
-        const isToday = !attDate || attDate === todayStr;
-        return isToday && hasCheckIn && !hasCheckOut;
-      }).length;
+      const insideAttendees = attendanceList.filter((att) => isAttendeeInsideToday(att, todayStr)).length;
 
       const todayBookings = bookingsList.length > 0
         ? bookingsList.slice(0, 10).map((b: Record<string, unknown>, idx: number) => {

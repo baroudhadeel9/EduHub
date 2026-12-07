@@ -160,7 +160,7 @@ export default function TopAnnouncementBar() {
                   alt=""
                   fill
                   className="object-cover"
-                  unoptimized={Boolean(activeEvent.image_url.startsWith("/api/"))}
+                  unoptimized
                 />
               </div>
             )}

@@ -159,17 +159,35 @@ export default function ApplicationsTable() {
         setSelectedApplication((prev) => (prev ? { ...prev, ...updated } : null));
       }
       return updated;
-    } catch {
-      // Optimistic removal for approved/rejected
-      if (newStatus === "approved" || newStatus === "rejected") {
-        setApplications((prev) => prev.filter((app) => app.id !== id));
-      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : null;
+      setFetchError(
+        msg ||
+        (isRTL
+          ? "تعذر تحديث حالة الطلب على الخادم. يرجى المحاولة مرة أخرى."
+          : "Failed to update application status on server.")
+      );
       return null;
     }
   };
 
   return (
     <div className="space-y-4">
+      {fetchError && applications.length > 0 && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{fetchError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFetchError(null)}
+            className="text-rose-500 hover:text-rose-800 px-2 py-0.5 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
       {/* ── Search & Quick Sort Bar (Clean & Simple) ── */}
       <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {/* Search */}

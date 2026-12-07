@@ -9,12 +9,14 @@ interface ChangePasswordModalProps {
   isOpen: boolean;
   onClose: () => void;
   authToken: string;
+  onTokenUpdated?: (newToken: string) => void;
 }
 
 export default function ChangePasswordModal({
   isOpen,
   onClose,
   authToken,
+  onTokenUpdated,
 }: ChangePasswordModalProps) {
   const { locale } = useLanguage();
   const isRTL = locale === "ar";
@@ -37,11 +39,11 @@ export default function ChangePasswordModal({
       setErrorMsg(isRTL ? "يرجى إدخال كلمة المرور الحالية." : "Please enter your current password.");
       return;
     }
-    if (newPass.length < 6) {
+    if (newPass.length < 8) {
       setErrorMsg(
         isRTL
-          ? "كلمة المرور الجديدة يجب أن تتكون من 6 خانات على الأقل."
-          : "New password must be at least 6 characters."
+          ? "كلمة المرور الجديدة يجب أن تتكون من 8 خانات على الأقل."
+          : "New password must be at least 8 characters."
       );
       return;
     }
@@ -53,6 +55,9 @@ export default function ChangePasswordModal({
     setLoading(true);
     try {
       const res = await changeMemberPasswordApi(authToken, currentPass, newPass, confirmPass);
+      if (res?.token && typeof res.token === "string") {
+        onTokenUpdated?.(res.token);
+      }
       setSuccessMsg(
         res.message || (isRTL ? "تم تغيير كلمة المرور بنجاح!" : "Password changed successfully!")
       );

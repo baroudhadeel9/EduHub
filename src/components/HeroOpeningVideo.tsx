@@ -140,7 +140,6 @@ export default function HeroOpeningVideo({
             onLoadedMetadata={handleLoadedMetadata}
             style={{
               filter: "contrast(1.05) saturate(1.08) brightness(1.01)",
-              imageRendering: "-webkit-optimize-contrast",
               transform: "translateZ(0)",
               backfaceVisibility: "hidden",
             }}

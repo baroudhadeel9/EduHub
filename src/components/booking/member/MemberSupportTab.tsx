@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import {
   LifeBuoy,
@@ -36,6 +36,11 @@ export default function MemberSupportTab() {
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
 
+  const ticketsRef = useRef<SupportTicketItem[]>([]);
+  useEffect(() => {
+    ticketsRef.current = tickets;
+  }, [tickets]);
+
   const fetchTickets = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
@@ -58,8 +63,11 @@ export default function MemberSupportTab() {
 
     // Smart polling: only poll when tab is visible and there are tickets awaiting response
     const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        fetchTickets(false);
+      if (
+        document.visibilityState === "visible" &&
+        (ticketsRef.current.length === 0 || ticketsRef.current.some((t) => t.status !== "resolved"))
+      ) {
+        fetchTickets(true);
       }
     };
 
@@ -69,9 +77,9 @@ export default function MemberSupportTab() {
       // Pause polling if document is hidden or all tickets are already resolved
       if (
         document.visibilityState === "visible" &&
-        (tickets.length === 0 || tickets.some((t) => t.status !== "resolved"))
+        (ticketsRef.current.length === 0 || ticketsRef.current.some((t) => t.status !== "resolved"))
       ) {
-        fetchTickets(false);
+        fetchTickets(true);
       }
     }, 18000);
 
@@ -79,7 +87,7 @@ export default function MemberSupportTab() {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [fetchTickets, tickets]);
+  }, [fetchTickets]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
