@@ -58,7 +58,8 @@ export default function BookingSection() {
           {/* Card 1: Active Members (تسجيل دخول الأعضاء لحجز مقعد - البطاقة بأكملها قابلة للنقر) */}
           <Link
             href="/login"
-            className="bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-950 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-emerald-950/20 border border-emerald-600/30 flex flex-col justify-between relative overflow-hidden group hover:border-emerald-400/60 hover:shadow-2xl hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer block select-none"
+            prefetch={true}
+            className="bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-950 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-emerald-950/20 border border-emerald-600/30 flex flex-col justify-between relative overflow-hidden group hover:border-emerald-400/60 hover:shadow-2xl hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer block select-none touch-manipulation"
           >
             <div className="absolute top-0 end-0 -mt-8 -me-8 w-44 h-44 bg-emerald-500/20 rounded-full blur-3xl group-hover:bg-emerald-400/30 transition-all pointer-events-none" />
             
@@ -99,7 +100,8 @@ export default function BookingSection() {
           {/* Card 2: 1-Day Visitor Pass (تسجيل زيارة ليوم واحد - البطاقة بأكملها قابلة للنقر) */}
           <Link
             href="/visit"
-            className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xl shadow-slate-200/40 flex flex-col justify-between group hover:border-teal-400 hover:shadow-2xl hover:scale-[1.01] active:scale-[0.99] transition-all relative overflow-hidden cursor-pointer block select-none"
+            prefetch={true}
+            className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xl shadow-slate-200/40 flex flex-col justify-between group hover:border-teal-400 hover:shadow-2xl hover:scale-[1.01] active:scale-[0.99] transition-all relative overflow-hidden cursor-pointer block select-none touch-manipulation"
           >
             <div className="absolute top-0 end-0 -mt-8 -me-8 w-44 h-44 bg-teal-50 rounded-full blur-3xl pointer-events-none" />
 

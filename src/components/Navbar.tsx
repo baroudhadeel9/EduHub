@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { Heart, Menu, X, CalendarCheck, UserPlus, LogIn } from "lucide-react";
 import { OFFICIAL_ZEFFY_DONATION_URL } from "@/constants/links";
@@ -14,8 +15,23 @@ interface NavbarProps {
 
 export default function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
   const { t, locale, setLocale } = useLanguage();
+  const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("hero");
+
+  // Close mobile drawer automatically after route transitions finish so tapping <Link>
+  // never unmounts the anchor mid-tap or collapses header height synchronously.
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        setMobileMenuOpen(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
 
   // ScrollSpy: highlight the currently viewed section in the navigation
   useEffect(() => {
@@ -62,7 +78,7 @@ export default function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-2xs">
+    <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-2xs relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20 gap-2 lg:gap-4 xl:gap-6">
           
@@ -215,8 +231,8 @@ export default function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
 
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2.5 rounded-xl text-slate-800 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="p-2.5 rounded-xl text-slate-800 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer touch-manipulation"
               aria-expanded={mobileMenuOpen}
               aria-label={
                 mobileMenuOpen
@@ -235,9 +251,9 @@ export default function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
         </div>
       </div>
 
-      {/* Mobile Drawer Menu */}
+      {/* Mobile Drawer Menu (Overlay below sticky header so opening/closing never shifts page scroll) */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-b border-slate-200 bg-white px-4 pt-3 pb-6 space-y-4 shadow-xl">
+        <div className="lg:hidden absolute left-0 right-0 top-full z-50 max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain border-b border-slate-200 bg-white px-4 pt-3 pb-6 space-y-4 shadow-xl">
           
           {/* Status badge in mobile drawer */}
           <div className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
@@ -252,11 +268,15 @@ export default function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
                 <a
                   key={link.id}
                   href={`#${link.id}`}
-                  onClick={() => {
+                  onClick={(e) => {
                     setActiveSection(link.id);
                     setMobileMenuOpen(false);
+                    if (link.id === "booking-section" && onOpenBooking) {
+                      e.preventDefault();
+                      onOpenBooking();
+                    }
                   }}
-                  className={`px-3.5 py-2.5 rounded-xl transition-colors ${
+                  className={`px-3.5 py-2.5 rounded-xl transition-colors touch-manipulation ${
                     isActive
                       ? "bg-emerald-50 text-emerald-800 font-bold border-s-4 border-emerald-500"
                       : "text-slate-700 hover:bg-slate-50"
@@ -272,30 +292,27 @@ export default function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
             <Link
               href="/login"
               prefetch={true}
-              onClick={() => setMobileMenuOpen(false)}
-              className="w-full py-3 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 flex items-center justify-center gap-2 cursor-pointer shadow-sm text-base"
+              className="w-full py-3 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer shadow-sm text-base touch-manipulation"
             >
-              <LogIn className="w-5 h-5 text-white" />
+              <LogIn className="w-5 h-5 text-white shrink-0" />
               <span>{locale === "ar" ? "دخول الأعضاء وحجز الساعات" : "Member Login & Booking"}</span>
             </Link>
 
             <Link
               href="/join"
               prefetch={true}
-              onClick={() => setMobileMenuOpen(false)}
-              className="w-full py-3 rounded-xl font-bold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 flex items-center justify-center gap-2 cursor-pointer shadow-sm text-base"
+              className="w-full py-3 rounded-xl font-bold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 active:scale-[0.99] border border-emerald-200 flex items-center justify-center gap-2 cursor-pointer shadow-sm text-base touch-manipulation"
             >
-              <UserPlus className="w-5 h-5 text-emerald-700" />
+              <UserPlus className="w-5 h-5 text-emerald-700 shrink-0" />
               <span>{locale === "ar" ? "تقديم طلب عضوية جديدة" : "Apply for Membership"}</span>
             </Link>
 
             <Link
               href="/visit"
               prefetch={true}
-              onClick={() => setMobileMenuOpen(false)}
-              className="w-full py-3 rounded-xl font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center gap-2 cursor-pointer shadow-sm text-base"
+              className="w-full py-3 rounded-xl font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-[0.99] border border-slate-200 flex items-center justify-center gap-2 cursor-pointer shadow-sm text-base touch-manipulation"
             >
-              <CalendarCheck className="w-5 h-5 text-emerald-600" />
+              <CalendarCheck className="w-5 h-5 text-emerald-600 shrink-0" />
               <span>{locale === "ar" ? "طلب تصريح زيارة (ليوم واحد)" : "1-Day Visitor Pass"}</span>
             </Link>
             <button
@@ -305,9 +322,9 @@ export default function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
                 if (onOpenDonation) onOpenDonation();
                 else window.open(OFFICIAL_ZEFFY_DONATION_URL, "_blank", "noopener,noreferrer");
               }}
-              className="w-full py-3 rounded-xl font-bold text-white bg-emerald-600 flex items-center justify-center gap-2 cursor-pointer shadow-sm text-base"
+              className="w-full py-3 rounded-xl font-bold text-white bg-emerald-600 active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer shadow-sm text-base touch-manipulation"
             >
-              <Heart className="w-5 h-5 fill-white" />
+              <Heart className="w-5 h-5 fill-white shrink-0" />
               <span>{t.nav.donateNow}</span>
             </button>
           </div>

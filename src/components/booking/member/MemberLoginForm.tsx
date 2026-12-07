@@ -180,8 +180,13 @@ export default function MemberLoginForm({
           <Link
             href="/join"
             prefetch={true}
-            onClick={onApplyNewMember}
-            className="text-xs text-slate-500 hover:text-emerald-700 font-semibold cursor-pointer transition-colors inline-flex items-center gap-1"
+            onClick={(e) => {
+              if (onApplyNewMember) {
+                e.preventDefault();
+                onApplyNewMember();
+              }
+            }}
+            className="text-xs text-slate-500 hover:text-emerald-700 font-semibold cursor-pointer transition-colors inline-flex items-center gap-1 touch-manipulation"
           >
             <span>
               {bp?.noAccountApply ||
