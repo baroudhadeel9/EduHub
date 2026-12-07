@@ -1366,6 +1366,50 @@ export async function updateMemberQuotaApi(
   return result;
 }
 
+export interface RenewMemberQuotaResponse {
+  success: boolean;
+  code?: string;
+  message: string;
+  data?: {
+    member_id: string | number;
+    name: string;
+    month_year: string;
+    cycle_start_date: string;
+    cycle_end_date: string;
+    renewal_date: string;
+    allocated_hours: number;
+    used_hours: number;
+    remaining_hours: number;
+    extra_hours: number;
+    extra_amount_due: number;
+    auto_renewal_enabled?: boolean;
+    is_renewal_due?: boolean;
+    renewal_status?: string;
+  };
+}
+
+/**
+ * Explicitly approve and renew a member's monthly quota cycle by Admin (25h student / 30h freelancer)
+ */
+export async function renewMemberQuotaApi(
+  id: string | number
+): Promise<RenewMemberQuotaResponse> {
+  const response = await fetch(`${API_BASE_URL}/admin/members/${id}/quota/renew`, {
+    method: "POST",
+    headers: getAdminHeaders({
+      "Content-Type": "application/json",
+    }),
+  });
+
+  const result = await safeJsonParse<RenewMemberQuotaResponse>(response);
+  if (!response.ok || !result || !result.success) {
+    throw new Error(
+      result?.message || extractErrorMessage(result, response, "تعذر تجديد الحصة الشهرية للعضو.")
+    );
+  }
+  return result;
+}
+
 /**
  * Resend password setup / activation link for a member (Admin only)
  */

@@ -75,6 +75,12 @@ export interface MemberRecord {
   status: MemberStatus;
   hasPassword?: boolean;
   isPasswordSet?: boolean;
+  renewalDate?: string;
+  renewalDay?: number;
+  daysUntilRenewal?: number;
+  isRenewalDue?: boolean;
+  renewalStatus?: string;
+  renewalHours?: number;
   history: BookingHistoryItem[];
   registration?: MemberRegistrationDetails;
   achievements?: MemberAchievementItem[];

@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Trash2,
   KeyRound,
+  RefreshCw,
 } from "lucide-react";
 import { MemberRecord } from "./data";
 
@@ -28,6 +29,7 @@ interface MemberDetailDrawerProps {
   onClose: () => void;
   onToggleStatus?: (id: string) => void;
   onDeleteMember?: (member: MemberRecord) => void;
+  onRequestRenew?: (member: MemberRecord) => void;
   onMemberUpdated?: () => void;
 }
 
@@ -37,6 +39,7 @@ export default function MemberDetailDrawer({
   onClose,
   onToggleStatus,
   onDeleteMember,
+  onRequestRenew,
   onMemberUpdated,
 }: MemberDetailDrawerProps) {
   const { dir, locale } = useLanguage();
@@ -171,31 +174,47 @@ export default function MemberDetailDrawer({
                 </div>
               </div>
 
-              {(member as any).renewalDate && (
+              {member.renewalDate && (
                 <div className="pt-2 border-t border-slate-200/80 text-[11px] text-emerald-800 font-bold flex items-center justify-between">
                   <span>{isRTL ? "تاريخ تجديد الرصيد:" : "Quota Renewal Date:"}</span>
                   <span className="font-mono">
-                    {(member as any).renewalDate}{" "}
-                    {(member as any).daysUntilRenewal !== undefined
-                      ? `(${isRTL ? `متبقي ${(member as any).daysUntilRenewal} يوم` : `${(member as any).daysUntilRenewal}d left`})`
+                    {member.renewalDate}{" "}
+                    {member.daysUntilRenewal !== undefined
+                      ? `(${isRTL ? `متبقي ${member.daysUntilRenewal} يوم` : `${member.daysUntilRenewal}d left`})`
                       : ""}
                   </span>
                 </div>
               )}
 
-              {/* Adjust Hours Quota Action */}
-              <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between">
+              {/* Adjust Hours Quota & Manual Renewal Actions */}
+              <div className="pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-medium text-slate-500">
                   {isRTL ? "التحكم الإداري بالساعات:" : "Admin Hours Control:"}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setAdjustHoursModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 text-xs font-bold border border-slate-200 hover:border-emerald-300 transition-all shadow-2xs cursor-pointer active:scale-95"
-                >
-                  <Clock className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>{isRTL ? "تعديل رصيد الساعات" : "Adjust Hours Quota"}</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  {onRequestRenew && member.status !== "suspended" && (
+                    <button
+                      type="button"
+                      onClick={() => onRequestRenew(member)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold border border-emerald-600 transition-all shadow-2xs cursor-pointer active:scale-95"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>
+                        {isRTL
+                          ? `تجديد الحصة (${member.renewalHours ?? (member.type === "freelancer" ? 30 : 25)}س)`
+                          : `Renew (${member.renewalHours ?? (member.type === "freelancer" ? 30 : 25)}h)`}
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setAdjustHoursModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 text-xs font-bold border border-slate-200 hover:border-emerald-300 transition-all shadow-2xs cursor-pointer active:scale-95"
+                  >
+                    <Clock className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>{isRTL ? "تعديل رصيد الساعات" : "Adjust Hours Quota"}</span>
+                  </button>
+                </div>
               </div>
             </div>
 
