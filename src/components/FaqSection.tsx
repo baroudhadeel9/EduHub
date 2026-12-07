@@ -77,16 +77,15 @@ export default function FaqSection() {
                   </div>
                 </button>
 
-                {isOpen && (
-                  <div
-                    id={contentId}
-                    role="region"
-                    aria-labelledby={buttonId}
-                    className="px-5 pb-6 sm:px-6 sm:pb-6 pt-1 text-base text-slate-700 leading-relaxed border-t border-slate-200/60 animate-in fade-in duration-200"
-                  >
-                    {item.answer}
-                  </div>
-                )}
+                <div
+                  id={contentId}
+                  role="region"
+                  aria-labelledby={buttonId}
+                  hidden={!isOpen}
+                  className="px-5 pb-6 sm:px-6 sm:pb-6 pt-1 text-base text-slate-700 leading-relaxed border-t border-slate-200/60 animate-in fade-in duration-200"
+                >
+                  {item.answer}
+                </div>
               </div>
             );
           })}

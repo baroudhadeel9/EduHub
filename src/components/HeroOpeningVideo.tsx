@@ -131,10 +131,12 @@ export default function HeroOpeningVideo({
           <video
             ref={videoRef}
             src={videoSrc}
+            poster="/images/hero-main.jpg"
+            aria-label={isRTL ? "فيديو اليوم الافتتاحي لمساحة إديو هب غزة" : "Opening Day at EduHub Gaza educational sanctuary"}
             playsInline
             loop
             muted={isMuted}
-            preload="auto"
+            preload="metadata"
             onClick={togglePlay}
             onTimeUpdate={handleTimeUpdate}
             onLoadedMetadata={handleLoadedMetadata}

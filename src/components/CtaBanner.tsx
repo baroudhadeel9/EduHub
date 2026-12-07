@@ -14,12 +14,15 @@ export default function CtaBanner({ onOpenBooking, onOpenDonation }: CtaBannerPr
   const { t } = useLanguage();
 
   return (
-    <section className="py-14 bg-gradient-to-r from-emerald-50/70 via-sky-50/60 to-emerald-50/70 border-t border-slate-200">
+    <section
+      aria-labelledby="cta-banner-title"
+      className="py-14 bg-gradient-to-r from-emerald-50/70 via-sky-50/60 to-emerald-50/70 border-t border-slate-200"
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-start">
           
           <div className="space-y-2 max-w-2xl">
-            <h2 className="text-2xl sm:text-3xl font-black text-brand-navy tracking-tight">
+            <h2 id="cta-banner-title" className="text-2xl sm:text-3xl font-black text-brand-navy tracking-tight">
               {t.ctaBanner.title}
             </h2>
             <p className="text-base text-slate-700 leading-relaxed font-normal">

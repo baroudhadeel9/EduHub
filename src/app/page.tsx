@@ -1,62 +1,78 @@
 import type { Metadata } from "next";
 import HomePageClient from "@/components/HomePageClient";
 
+const SITE_URL = "https://gazaeduhub.com";
+
 export const metadata: Metadata = {
-  title: "إديو هب غزة | EduHub Gaza - مساحة عمل مشتركة مجانية وورش عمل للطلاب",
+  title: {
+    absolute: "EduHub Gaza | إديو هب غزة — Free Coworking, Solar Study Hub & Workshops",
+  },
   description:
-    "مساحة إديو هب غزة (EduHub Gaza) هي مساحة عمل مشتركة وتعليمية مجانية 100% في قطاع غزة للطلاب والمستقلين، توفر إنترنت فايبر 100 Mbps وطاقة شمسية مستمرة، وحجز مقاعد دراسية، وورش عمل وتدريبات مهنية متخصصة.",
+    "EduHub Gaza (إديو هب غزة) is a 100% free non-profit educational sanctuary and coworking hub in Gaza City for university students and freelancers—offering continuous solar power, 100 Mbps fiber internet, free desk reservations, and workshops.",
   alternates: {
-    canonical: "https://gazaeduhub.com",
+    canonical: SITE_URL,
+    languages: {
+      en: SITE_URL,
+      ar: `${SITE_URL}/ar`,
+      "x-default": SITE_URL,
+    },
   },
   keywords: [
-    "إديو هب",
-    "إديو هب غزة",
-    "غزة إديو هب",
     "EduHub",
     "Edu Hub",
     "EduHub Gaza",
-    "غزة EduHub",
+    "Gaza Educational Hub",
+    "Free Coworking Space Gaza",
+    "Gaza Study Sanctuary",
+    "Free Study Space Gaza",
+    "Student Workspace Gaza",
+    "Solar Powered Study Hub Gaza",
+    "EduHub Workshops Gaza",
+    "EduHub Gaza Instagram",
+    "EduHub Gaza LinkedIn",
+    "إديو هب",
+    "إديو هب غزة",
+    "غزة إديو هب",
     "اديو هب",
     "ايديو هب",
-    "ايديو هاب",
-    "إيديو هوب",
-    "اديو هي",
-    "إديو هي",
-    "مساحة عمل مجانية",
     "مساحة عمل مجانية غزة",
     "مساحة عمل مشتركة غزة",
     "مساحة تعليمية غزة",
     "ورش عمل إديو هب",
-    "ورش عمل غزة",
-    "فعاليات وتدريبات غزة",
-    "دورات تدريبية غزة",
     "ورش عمل مجانية غزة",
     "حجز مقاعد طلاب غزة",
     "طاقة شمسية وإنترنت غزة",
-    "ملاذ تعليمي للطلاب غزة",
-    "انستغرام إديو هب",
-    "لينكد إن إديو هب",
-    "EduHub Gaza Instagram",
-    "EduHub Gaza LinkedIn",
-    "Free Coworking Space Gaza",
-    "EduHub Workshops Gaza",
   ],
   openGraph: {
-    title: "إديو هب غزة | EduHub Gaza - مساحة عمل مشتركة مجانية وورش عمل للطلاب",
+    title: "EduHub Gaza | إديو هب غزة — Free Coworking, Solar Study Hub & Workshops",
     description:
-      "مساحة إديو هب غزة (EduHub Gaza) هي مساحة عمل مشتركة وتعليمية مجانية 100% في قطاع غزة للطلاب والمستقلين، توفر طاقة شمسية مستمرة وإنترنت 100 Mbps ومقاعد مجهزة وورش عمل مجانية.",
-    url: "https://gazaeduhub.com",
-    siteName: "إديو هب - EduHub Gaza",
-    locale: "ar_AR",
+      "100% free educational hub and coworking sanctuary in Gaza City for students and freelancers—continuous solar power, 100 Mbps fiber internet, and workshops. مساحة عمل ودراسة مجانية للطلاب في غزة.",
+    url: SITE_URL,
+    siteName: "EduHub Gaza | إديو هب غزة",
+    locale: "en_US",
+    alternateLocale: ["ar_AR", "ar_PS"],
     type: "website",
     images: [
       {
-        url: "/images/hero-workspace.jpg",
+        url: "/opengraph-image",
         width: 1200,
         height: 630,
-        alt: "إديو هب غزة | EduHub Gaza - مساحة عمل مشتركة وورش عمل مجانية",
+        alt: "EduHub Gaza | إديو هب غزة — Free Coworking & Solar Study Sanctuary",
+      },
+      {
+        url: "/images/hero-main.jpg",
+        width: 1024,
+        height: 768,
+        alt: "EduHub Gaza main study hall with university students working on laptops",
       },
     ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "EduHub Gaza | إديو هب غزة — Free Coworking & Solar Study Hub",
+    description:
+      "100% free solar-powered study hub & coworking space with 100 Mbps internet for university students and freelancers in Gaza City.",
+    images: ["/opengraph-image"],
   },
 };
 
@@ -64,72 +80,55 @@ const jsonLd = {
   "@context": "https://schema.org",
   "@graph": [
     {
-      "@type": "EducationalOrganization",
-      "@id": "https://gazaeduhub.com/#organization",
+      "@type": ["EducationalOrganization", "LocalBusiness"],
+      "@id": `${SITE_URL}/#organization`,
       name: "EduHub Gaza",
       alternateName: [
-        "إديو هب",
         "إديو هب غزة",
+        "إديو هب",
         "غزة إديو هب",
         "اديو هب",
         "ايديو هب",
-        "ايديو هاب",
-        "إيديو هوب",
-        "اديو هي",
-        "إديو هي",
         "EduHub",
         "Edu Hub",
-        "EduHub Gaza",
-        "غزة EduHub",
+        "Gaza Educational Hub",
       ],
-      url: "https://gazaeduhub.com",
-      logo: "https://gazaeduhub.com/images/logo.png",
-      image: "https://gazaeduhub.com/images/hero-workspace.jpg",
-      description:
-        "مساحة إديو هب غزة (EduHub Gaza) هي مساحة تعليمية وعمل مشتركة غير ربحية توفر الطاقة الشمسية والإنترنت عالي السرعة والورش التدريبية للطلاب والمستقلين في قطاع غزة مجاناً.",
-      email: "eduhubgaza@gmail.com",
-      address: {
-        "@type": "PostalAddress",
-        streetAddress: "شارع الوحدة، عمارة سندس، طابق 1",
-        addressLocality: "Gaza",
-        addressCountry: "PS",
+      url: SITE_URL,
+      logo: {
+        "@type": "ImageObject",
+        url: `${SITE_URL}/images/logo.png`,
+        width: 463,
+        height: 163,
       },
-      sameAs: [
-        "https://www.instagram.com/gaza_edhub",
-        "https://www.linkedin.com/company/gaza-edu-hub/",
-        "https://www.facebook.com/share/1BrEBigQbH/",
-        "https://www.zeffy.com/en-US/donation-form/gaza-education-hub",
+      image: [
+        `${SITE_URL}/images/hero-main.jpg`,
+        `${SITE_URL}/images/hero-workspace.jpg`,
+        `${SITE_URL}/images/hero-focus.jpg`,
       ],
-      knowsAbout: [
-        "مساحة عمل مشتركة مجانية",
-        "ورش عمل وتدريبات مهنية",
-        "تعليم جامعي وبحث علمي",
-        "العمل الحر والعمل عن بعد",
-        "Free Coworking Space Gaza",
-        "Technical Workshops Gaza",
-      ],
-    },
-    {
-      "@type": "CoworkingSpace",
-      "@id": "https://gazaeduhub.com/#coworkingspace",
-      name: "EduHub Gaza Free Coworking Space | مساحة عمل إديو هب غزة المجانية",
-      alternateName: [
-        "مساحة عمل مجانية غزة",
-        "إديو هب",
-        "EduHub",
-        "EduHub Gaza",
-        "إديو هب غزة",
-        "اديو هب",
-        "اديو هي"
-      ],
-      url: "https://gazaeduhub.com",
-      image: "https://gazaeduhub.com/images/hero-workspace.jpg",
       description:
-        "مساحة عمل مشتركة وملاذ تعليمي مجاني 100% للطلاب ورواد الأعمال والمستقلين في قطاع غزة، مجهزة بإنترنت فايبر 100 Mbps وطاقة شمسية متواصلة وقاعات ورش عمل وتدريب.",
-      priceRange: "Free / 0 USD",
+        "EduHub Gaza (إديو هب غزة) is a 100% free non-profit educational sanctuary and coworking space in Gaza City providing continuous solar power, 100 Mbps fiber internet, free desk reservations, and community workshops for university students and freelancers.",
+      email: "eduhubgaza@gmail.com",
+      priceRange: "Free ($0)",
       isAccessibleForFree: true,
       currenciesAccepted: "USD, ILS",
       paymentAccepted: "Free",
+      areaServed: {
+        "@type": "Place",
+        name: "Gaza City, Gaza Strip",
+      },
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: "Al-Wehda Street, Sondos Building, 1st Floor (شارع الوحدة، عمارة سندس، طابق 1)",
+        addressLocality: "Gaza City",
+        addressRegion: "Gaza Strip",
+        addressCountry: "PS",
+      },
+      contactPoint: {
+        "@type": "ContactPoint",
+        contactType: "customer support",
+        email: "eduhubgaza@gmail.com",
+        availableLanguage: ["English", "Arabic"],
+      },
       openingHoursSpecification: [
         {
           "@type": "OpeningHoursSpecification",
@@ -148,219 +147,234 @@ const jsonLd = {
       amenityFeature: [
         {
           "@type": "LocationFeatureSpecification",
-          name: "Free Workspace & Co-working Desks (مساحة عمل مجانية)",
+          name: "Continuous Solar & Hybrid Electricity",
           value: true,
         },
         {
           "@type": "LocationFeatureSpecification",
-          name: "Free Professional Workshops & Training (ورش عمل وتدريبات مجانية)",
+          name: "High-Speed 100 Mbps Fiber Internet",
           value: true,
         },
         {
           "@type": "LocationFeatureSpecification",
-          name: "Continuous Solar Energy",
+          name: "Free Study & Coworking Desks",
           value: true,
         },
         {
           "@type": "LocationFeatureSpecification",
-          name: "High-Speed Fiber Internet 100 Mbps",
+          name: "Dedicated Academic & Technical Workshop Halls",
           value: true,
         },
         {
           "@type": "LocationFeatureSpecification",
-          name: "Quiet Study Desks",
+          name: "Separate Study Zones",
           value: true,
         },
+      ],
+      hasOfferCatalog: {
+        "@type": "OfferCatalog",
+        name: "Free Community Services | خدمات إديو هب المجانية",
+        itemListElement: [
+          {
+            "@type": "Offer",
+            price: "0",
+            priceCurrency: "USD",
+            itemOffered: {
+              "@type": "Service",
+              name: "Student Monthly Study Membership (25 Free Hours)",
+              description: "Free desk access, solar electricity, and 100 Mbps internet for university students in Gaza.",
+              url: `${SITE_URL}/join`,
+            },
+          },
+          {
+            "@type": "Offer",
+            price: "0",
+            priceCurrency: "USD",
+            itemOffered: {
+              "@type": "Service",
+              name: "Freelancer Coworking Membership (30 Free Hours)",
+              description: "Free high-speed internet and quiet workspace for remote workers and freelancers in Gaza.",
+              url: `${SITE_URL}/join`,
+            },
+          },
+          {
+            "@type": "Offer",
+            price: "0",
+            priceCurrency: "USD",
+            itemOffered: {
+              "@type": "Service",
+              name: "1-Day Exception Visitor Pass",
+              description: "Free temporary 1-day pass for urgent online exams, interviews, or laptop charging.",
+              url: `${SITE_URL}/visit`,
+            },
+          },
+        ],
+      },
+      sameAs: [
+        "https://www.instagram.com/gaza_edhub",
+        "https://www.linkedin.com/company/gaza-edu-hub/",
+        "https://www.facebook.com/share/1BrEBigQbH/",
+        "https://www.zeffy.com/en-US/donation-form/gaza-education-hub",
+      ],
+      knowsAbout: [
+        "Free Coworking Space Gaza",
+        "Solar Powered Educational Hub",
+        "Remote Work & Freelancing Support",
+        "University Study Sanctuary",
+        "Technical & Academic Workshops",
+        "مساحة عمل مشتركة مجانية غزة",
+        "ورش عمل وتدريبات مجانية",
+      ],
+      potentialAction: [
         {
-          "@type": "LocationFeatureSpecification",
-          name: "Separate Female Hall",
-          value: true,
+          "@type": "ReserveAction",
+          name: "Book a Free Study Seat or Apply for Membership",
+          target: `${SITE_URL}/join`,
+        },
+        {
+          "@type": "DonateAction",
+          name: "Donate to Sponsor a Gaza Student Seat via Zeffy",
+          target: "https://www.zeffy.com/en-US/donation-form/gaza-education-hub",
         },
       ],
     },
     {
       "@type": "WebSite",
-      "@id": "https://gazaeduhub.com/#website",
-      "url": "https://gazaeduhub.com",
-      "name": "إديو هب غزة | EduHub Gaza",
-      "alternateName": [
-        "إديو هب",
-        "EduHub",
-        "غزة إديو هب",
-        "اديو هب",
-        "ايديو هب",
-        "اديو هي",
-        "EduHub Gaza",
-        "Edu Hub"
+      "@id": `${SITE_URL}/#website`,
+      url: SITE_URL,
+      name: "EduHub Gaza | إديو هب غزة",
+      alternateName: ["EduHub", "إديو هب", "إديو هب غزة", "غزة إديو هب"],
+      description:
+        "Free solar-powered educational sanctuary and coworking space in Gaza City for university students and freelancers.",
+      inLanguage: ["en", "ar"],
+      publisher: {
+        "@id": `${SITE_URL}/#organization`,
+      },
+      hasPart: [
+        {
+          "@type": "WebPage",
+          "@id": `${SITE_URL}/join#webpage`,
+          url: `${SITE_URL}/join`,
+          name: "Apply for Membership | طلب عضوية جديدة",
+        },
+        {
+          "@type": "WebPage",
+          "@id": `${SITE_URL}/visit#webpage`,
+          url: `${SITE_URL}/visit`,
+          name: "1-Day Visitor Pass | تصريح زيارة ليوم واحد",
+        },
+        {
+          "@type": "WebPage",
+          "@id": `${SITE_URL}/#booking-section`,
+          url: `${SITE_URL}/#booking-section`,
+          name: "Seat Reservation | حجز المقاعد",
+        },
+        {
+          "@type": "WebPage",
+          "@id": `${SITE_URL}/#events`,
+          url: `${SITE_URL}/#events`,
+          name: "Community Workshops & Events | ورش العمل والفعاليات",
+        },
+        {
+          "@type": "WebPage",
+          "@id": `${SITE_URL}/#transparency`,
+          url: `${SITE_URL}/#transparency`,
+          name: "Transparency & Operations | الشفافية والتكاليف التشغيلية",
+        },
+        {
+          "@type": "WebPage",
+          "@id": `${SITE_URL}/#faq`,
+          url: `${SITE_URL}/#faq`,
+          name: "Frequently Asked Questions | الأسئلة الشائعة",
+        },
       ],
-      "description":
-        "الملاذ التعليمي ومساحة العمل المشتركة المجانية للطلاب والمستقلين في قطاع غزة.",
-      "inLanguage": "ar",
-      "publisher": {
-        "@id": "https://gazaeduhub.com/#organization"
-      },
-      "hasPart": [
-        {
-          "@type": "WebPage",
-          "@id": "https://gazaeduhub.com/join",
-          "url": "https://gazaeduhub.com/join",
-          "name": "طلب عضوية جديدة",
-          "description":
-            "تقديم طلب رسمي للانضمام المجاني لعائلة إديو هب غزة والاستفادة من خدمات قاعات الدراسة والإنترنت السريع."
-        },
-        {
-          "@type": "WebPage",
-          "@id": "https://gazaeduhub.com/visit",
-          "url": "https://gazaeduhub.com/visit",
-          "name": "تصريح زيارة استثنائية (ليوم واحد)",
-          "description":
-            "طلب تصريح زيارة مؤقت ليوم واحد لغير الأعضاء لحضور امتحان إلكتروني، مقابلة عمل أو شحن الحواسيب."
-        },
-        {
-          "@type": "WebPage",
-          "@id": "https://gazaeduhub.com/#booking-section",
-          "url": "https://gazaeduhub.com/#booking-section",
-          "name": "حجز المقاعد والإنترنت ومساحة العمل",
-          "description":
-            "حجز مقاعد الدراسة والعمل المجهزة بإنترنت فايبر 100 Mbps وطاقة شمسية مستمرة في قطاع غزة."
-        },
-        {
-          "@type": "WebPage",
-          "@id": "https://gazaeduhub.com/#events",
-          "url": "https://gazaeduhub.com/#events",
-          "name": "ورش العمل والفعاليات التدريبية",
-          "description":
-            "جدول ورش العمل والدورات والفعاليات التدريبية المجانية لطلاب الجامعات والمستقلين في مساحة إديو هب غزة."
-        },
-        {
-          "@type": "WebPage",
-          "@id": "https://gazaeduhub.com/#faq",
-          "url": "https://gazaeduhub.com/#faq",
-          "name": "الأسئلة الشائعة",
-          "description":
-            "إجابات واضحة وشفافة حول كيفية الحجز وشروط المركز ومجانية كافة الخدمات للطلاب والمستقلين."
-        }
-      ]
     },
     {
-      "@type": "EducationEvent",
-      "@id": "https://gazaeduhub.com/#workshop-dentistry",
-      "name": "ورشة عمل تحضير الكافيتي للأملجم (Class I & Class II) — طب أسنان",
-      "alternateName": "ورشة عمل طب أسنان إديو هب غزة",
-      "description": "دورة تدريبية وورشة عمل متخصصة لطلبة طب الأسنان بالتعاون مع فريق Crown Nexus في مساحة إديو هب غزة (EduHub Gaza)، تضمنت شرحاً نظرياً وتطبيقاً عملياً على مجسمات الأسنان.",
-      "startDate": "2026-03-03T09:00:00+02:00",
-      "endDate": "2026-03-03T16:00:00+02:00",
-      "eventStatus": "https://schema.org/EventScheduled",
-      "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-      "location": {
-        "@type": "Place",
-        "name": "مركز إديو هب غزة | EduHub Gaza",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "شارع الوحدة، عمارة سندس، طابق 1",
-          "addressLocality": "Gaza",
-          "addressCountry": "PS"
-        }
+      "@type": "WebPage",
+      "@id": `${SITE_URL}/#webpage`,
+      url: SITE_URL,
+      name: "EduHub Gaza | إديو هب غزة — Free Coworking, Solar Study Hub & Workshops",
+      description:
+        "EduHub Gaza empowers university students and freelancers in Gaza with 100% free solar power, 100 Mbps internet, study seats, and training workshops.",
+      inLanguage: ["en", "ar"],
+      isPartOf: {
+        "@id": `${SITE_URL}/#website`,
       },
-      "image": "https://gazaeduhub.com/images/workshop-dentistry-hall.jpg",
-      "organizer": {
-        "@id": "https://gazaeduhub.com/#organization"
+      about: {
+        "@id": `${SITE_URL}/#organization`,
       },
-      "isAccessibleForFree": true,
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD",
-        "availability": "https://schema.org/InStock",
-        "url": "https://gazaeduhub.com/#events"
-      }
+      primaryImageOfPage: {
+        "@type": "ImageObject",
+        url: `${SITE_URL}/images/hero-main.jpg`,
+      },
+      breadcrumb: {
+        "@id": `${SITE_URL}/#breadcrumb`,
+      },
     },
     {
-      "@type": "Event",
-      "@id": "https://gazaeduhub.com/#workshop-chess",
-      "name": "بطولة الشطرنج لطلبة التخصصات الطبية (MCI)",
-      "alternateName": "فعالية بطولة الشطرنج إديو هب غزة",
-      "description": "بطولة استراتيجية نوعية نظمتها مؤسسة MCI لطلبة التخصصات الطبية في مركز إديو هب غزة (EduHub Gaza)، جمعت بين التركيز والتحدي الذهني والتفكير الاستراتيجي.",
-      "startDate": "2026-03-10T09:00:00+02:00",
-      "endDate": "2026-03-10T16:00:00+02:00",
-      "eventStatus": "https://schema.org/EventScheduled",
-      "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-      "location": {
-        "@type": "Place",
-        "name": "مركز إديو هب غزة | EduHub Gaza",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "شارع الوحدة، عمارة سندس، طابق 1",
-          "addressLocality": "Gaza",
-          "addressCountry": "PS"
-        }
+      "@type": "BreadcrumbList",
+      "@id": `${SITE_URL}/#breadcrumb`,
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: "Home | الرئيسية",
+          item: SITE_URL,
+        },
+      ],
+    },
+    {
+      "@type": "VideoObject",
+      "@id": `${SITE_URL}/#opening-video`,
+      name: "Opening Day at EduHub Gaza | اليوم الافتتاحي لمساحة إديو هب غزة",
+      description:
+        "Highlights from the opening day of EduHub Gaza (إديو هب غزة), showing university students and freelancers studying with continuous solar power and high-speed internet.",
+      thumbnailUrl: [`${SITE_URL}/images/hero-main.jpg`],
+      contentUrl: `${SITE_URL}/videos/opening-day.mp4`,
+      uploadDate: "2026-03-01T09:00:00+02:00",
+      inLanguage: "ar",
+      publisher: {
+        "@id": `${SITE_URL}/#organization`,
       },
-      "image": "https://gazaeduhub.com/images/workshop-chess.png",
-      "organizer": {
-        "@id": "https://gazaeduhub.com/#organization"
-      },
-      "isAccessibleForFree": true,
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD",
-        "availability": "https://schema.org/InStock",
-        "url": "https://gazaeduhub.com/#events"
-      }
     },
     {
       "@type": "FAQPage",
-      "@id": "https://gazaeduhub.com/#faqpage",
-      "mainEntity": [
+      "@id": `${SITE_URL}/#faqpage`,
+      inLanguage: "en",
+      mainEntity: [
         {
           "@type": "Question",
-          "name": "هل حجز المقاعد والإنترنت ومساحة العمل مجاني تماماً للطلاب؟",
-          "acceptedAnswer": {
+          name: "Is reserving desks and internet truly free for students?",
+          acceptedAnswer: {
             "@type": "Answer",
-            "text": "نعم، حجز المقاعد والكهرباء والإنترنت واستخدام مساحة العمل مجاني 100% لجميع طلاب الجامعات والخريجين والمستقلين في إديو هب غزة (EduHub Gaza)."
-          }
+            text: "Yes, workstations, stable electricity, and satellite internet are 100% free for university students, recent graduates, and freelancers.",
+          },
         },
         {
           "@type": "Question",
-          "name": "هل تقام ورش عمل ودورات تدريبية في مساحة إديو هب غزة؟",
-          "acceptedAnswer": {
+          name: "How do I reach the center and what are the booking conditions?",
+          acceptedAnswer: {
             "@type": "Answer",
-            "text": "نعم، ينظم مركز إديو هب غزة (EduHub Gaza) بانتظام ورش عمل وفعاليات تدريبية تخصصية مجانية لطلبة الجامعات في مختلف المجالات (مثل طب الأسنان، البرمجة، المهارات الرقمية، والبطولات الذهنية) بالشراكة مع مبادرات وفرق تطوعية."
-          }
+            text: "The center is located on Al-Wehda Street, Sondos Building (1st Floor). Booking requires prior reservation via the website to receive an entry code and adhere to reserved time slots.",
+          },
         },
         {
           "@type": "Question",
-          "name": "ما هي الحسابات الرسمية لـ إديو هب غزة على وسائل التواصل الاجتماعي؟",
-          "acceptedAnswer": {
+          name: "How can I donate and verify my support reaches the hub?",
+          acceptedAnswer: {
             "@type": "Answer",
-            "text": "يمكنكم متابعة حساب إديو هب غزة الرسمي على انستغرام (@gaza_edhub: https://www.instagram.com/gaza_edhub) وحساب لينكد إن الرسمي (LinkedIn: https://www.linkedin.com/company/gaza-edu-hub/) وصفحة فيسبوك، للاطلاع على إعلانات الورش وتحديثات مقاعد الدراسة ومواعيد الدوام."
-          }
+            text: "You can donate directly through the official 100% fee-free Zeffy platform. All contributions go directly to maintain high-speed 100 Mbps internet subscriptions, backup fuel, and solar panels.",
+          },
         },
         {
           "@type": "Question",
-          "name": "كيف أصل للمركز وما هي شروط الحجز الأساسية؟",
-          "acceptedAnswer": {
+          name: "What happens during unexpected power or telecom emergencies?",
+          acceptedAnswer: {
             "@type": "Answer",
-            "text": "يقع المركز في مدينة غزة - شارع الوحدة، عمارة سندس (طابق 1). شروط الحجز تتطلب التسجيل المسبق عبر الموقع لإصدار كود الدخول والالتزام بمواعيد الفترات المحجوزة لإتاحة الفرصة للجميع."
-          }
+            text: "The hub operates a dedicated power system with generators to assure continuous 100% uptime for electricity and internet without any interruptions.",
+          },
         },
-        {
-          "@type": "Question",
-          "name": "كيف يمكنني التبرع والتأكد من وصول الدعم للمركز مباشرة؟",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "يمكنك التبرع مباشرة عبر منصة Zeffy الرسمية الخالية من أي رسوم استقطاع 0%، حيث تصل جميع التبرعات مباشرة لحساب المبادرة لشراء الوقود، صيانة الطاقة الشمسية واشتراكات الإنترنت عالي السرعة."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "ماذا تفعلون في حال حدوث طارئ أو انقطاع غير متوقع؟",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "يمتلك المركز منظومة طاقة هجينة مع بطاريات ومولدات لضمان استمرار الخدمة والكهرباء والإنترنت بنسبة 100% دون أي توقف."
-          }
-        }
-      ]
+      ],
     },
   ],
 };

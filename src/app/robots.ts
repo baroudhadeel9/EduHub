@@ -5,7 +5,17 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/join", "/visit"],
+        allow: [
+          "/",
+          "/ar",
+          "/join",
+          "/ar/join",
+          "/visit",
+          "/ar/visit",
+          "/opengraph-image",
+          "/llms.txt",
+          "/eduhubgaza2026indexnow.txt",
+        ],
         disallow: [
           "/admin",
           "/admin/*",
@@ -18,5 +28,6 @@ export default function robots(): MetadataRoute.Robots {
       },
     ],
     sitemap: "https://gazaeduhub.com/sitemap.xml",
+    host: "https://gazaeduhub.com",
   };
 }

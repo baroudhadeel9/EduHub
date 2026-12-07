@@ -1,43 +1,51 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "طلب عضوية جديدة",
+  title: "Apply for Membership | طلب عضوية جديدة",
   description:
-    "قدّم طلبك الرسمي للانضمام لعائلة إديو هب غزة (EduHub Gaza) والاستفادة مجاناً من قاعات الدراسة والعمل المجهزة بالإنترنت عالي السرعة 100 Mbps والطاقة الشمسية المستمرة.",
+    "Apply for 100% free student (25h/month) or freelancer (30h/month) membership at EduHub Gaza—solar-powered desks, 100 Mbps fiber internet, and quiet study halls. قدّم طلبك للانضمام المجاني إلى إديو هب غزة.",
   alternates: {
     canonical: "https://gazaeduhub.com/join",
+    languages: {
+      en: "https://gazaeduhub.com/join",
+      ar: "https://gazaeduhub.com/ar/join",
+      "x-default": "https://gazaeduhub.com/join",
+    },
   },
   keywords: [
+    "EduHub Gaza membership",
+    "apply coworking Gaza",
+    "free student study hub Gaza",
+    "freelancer coworking Gaza",
     "طلب عضوية إديو هب",
     "انضمام EduHub",
     "عضوية إديو هب غزة",
-    "طلاب غزة EduHub",
-    "فريلانسر إديو هب",
     "مساحة تعليمية مجانية غزة",
   ],
   openGraph: {
-    title: "طلب عضوية جديدة | إديو هب - EduHub Gaza",
+    title: "Apply for Membership | طلب عضوية جديدة — EduHub Gaza",
     description:
-      "انضم مجاناً إلى مساحة إديو هب غزة (EduHub Gaza) التعليمية: طاقة مستمرة وإنترنت سريع ومقاعد هادئة للطلاب والمستقلين.",
+      "Join EduHub Gaza for free access to solar electricity, 100 Mbps internet, quiet study desks, and community workshops. انضم مجاناً إلى مساحة إديو هب غزة.",
     url: "https://gazaeduhub.com/join",
-    siteName: "إديو هب - EduHub Gaza",
-    locale: "ar_AR",
+    siteName: "EduHub Gaza | إديو هب غزة",
+    locale: "en_US",
+    alternateLocale: ["ar_AR"],
     type: "website",
     images: [
       {
-        url: "/images/hero-workspace.jpg",
+        url: "/opengraph-image",
         width: 1200,
         height: 630,
-        alt: "طلب عضوية جديدة في إديو هب غزة",
+        alt: "Apply for Membership at EduHub Gaza | طلب عضوية إديو هب غزة",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "طلب عضوية جديدة | إديو هب - EduHub Gaza",
+    title: "Apply for Membership | طلب عضوية إديو هب غزة",
     description:
-      "انضم مجاناً إلى مساحة إديو هب غزة التعليمية: طاقة مستمرة وإنترنت سريع ومقاعد هادئة.",
-    images: ["/images/hero-workspace.jpg"],
+      "Apply for free student or freelancer membership at EduHub Gaza with continuous solar power and 100 Mbps fiber internet.",
+    images: ["/opengraph-image"],
   },
 };
 
@@ -47,36 +55,37 @@ const joinBreadcrumbsJsonLd = {
     {
       "@type": "BreadcrumbList",
       "@id": "https://gazaeduhub.com/join#breadcrumb",
-      "itemListElement": [
+      itemListElement: [
         {
           "@type": "ListItem",
-          "position": 1,
-          "name": "الرئيسية",
-          "item": "https://gazaeduhub.com",
+          position: 1,
+          name: "Home | الرئيسية",
+          item: "https://gazaeduhub.com",
         },
         {
           "@type": "ListItem",
-          "position": 2,
-          "name": "طلب عضوية جديدة",
-          "item": "https://gazaeduhub.com/join",
+          position: 2,
+          name: "Apply for Membership | طلب عضوية جديدة",
+          item: "https://gazaeduhub.com/join",
         },
       ],
     },
     {
       "@type": "WebPage",
       "@id": "https://gazaeduhub.com/join#webpage",
-      "url": "https://gazaeduhub.com/join",
-      "name": "طلب عضوية جديدة | إديو هب - EduHub Gaza",
-      "description":
-        "قدّم طلبك الرسمي للانضمام لعائلة إديو هب غزة (EduHub Gaza) والاستفادة مجاناً من قاعات الدراسة والعمل المجهزة بالإنترنت عالي السرعة 100 Mbps والطاقة الشمسية المستمرة.",
-      "breadcrumb": {
+      url: "https://gazaeduhub.com/join",
+      name: "Apply for Membership | طلب عضوية جديدة — EduHub Gaza",
+      inLanguage: ["en", "ar"],
+      description:
+        "Official membership portal for Gaza university students and freelancers to apply for free workspace access at EduHub Gaza.",
+      breadcrumb: {
         "@id": "https://gazaeduhub.com/join#breadcrumb",
       },
-      "isPartOf": {
+      isPartOf: {
         "@type": "WebSite",
         "@id": "https://gazaeduhub.com/#website",
-        "url": "https://gazaeduhub.com",
-        "name": "إديو هب غزة | EduHub Gaza",
+        url: "https://gazaeduhub.com",
+        name: "EduHub Gaza | إديو هب غزة",
       },
     },
   ],

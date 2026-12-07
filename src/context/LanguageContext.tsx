@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useSyncExternalStore } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { Locale, Translation, translations, defaultLocale } from "../locales";
 
 interface LanguageContextType {
@@ -46,7 +47,11 @@ function getServerSnapshot(): Locale {
 }
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const locale = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const pathname = usePathname();
+  const router = useRouter();
+  const isArabicRoute = pathname === "/ar" || pathname?.startsWith("/ar/");
+  const storedLocale = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const locale: Locale = isArabicRoute ? "ar" : storedLocale;
 
   const setLocale = (newLocale: Locale) => {
     try {
@@ -55,6 +60,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       // Ignore
     }
     listeners.forEach((listener) => listener());
+
+    if (isArabicRoute && newLocale === "en") {
+      const target = pathname.replace(/^\/ar/, "") || "/";
+      router.push(target);
+    }
   };
 
   const toggleLocale = () => {

@@ -113,9 +113,9 @@ export default function VisitorPassPage() {
           {/* New Member Callout Banner */}
           <div className="bg-emerald-50 rounded-2xl p-5 border border-emerald-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-start">
             <div className="space-y-1">
-              <h4 className="text-sm font-bold text-emerald-950">
+              <h2 className="text-sm font-bold text-emerald-950">
                 {isRTL ? "هل تخطط لاستخدام دوري ومستمر للمساحة؟" : "Looking for regular ongoing access?"}
-              </h4>
+              </h2>
               <p className="text-xs text-emerald-800">
                 {isRTL
                   ? "يمكنك التقديم للحصول على عضوية رسمية مجانية والاستفادة من خدمات المساحة والبيئة التعليمية الهادئة."

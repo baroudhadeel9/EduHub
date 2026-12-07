@@ -21,11 +21,15 @@ export default function Footer({ onOpenDonation }: FooterProps) {
     },
     {
       label: dir === "rtl" ? "طلب عضوية جديدة" : "New Membership",
-      href: "/join",
+      href: dir === "rtl" ? "/ar/join" : "/join",
     },
     {
       label: dir === "rtl" ? "تصريح زيارة استثنائية" : "1-Day Visitor Pass",
-      href: "/visit",
+      href: dir === "rtl" ? "/ar/visit" : "/visit",
+    },
+    {
+      label: dir === "rtl" ? "النسخة الإنجليزية (English)" : "النسخة العربية (Arabic)",
+      href: dir === "rtl" ? "/" : "/ar",
     },
     {
       label: t.footer.quickLinks[1] || (dir === "rtl" ? "التدريبات وورش العمل" : "Training & Workshops"),
@@ -93,9 +97,9 @@ export default function Footer({ onOpenDonation }: FooterProps) {
 
           {/* ─── Center: Quick Links ─── */}
           <div className="space-y-4">
-            <h4 className="text-xs font-semibold text-emerald-400 tracking-wider uppercase">
+            <h3 className="text-xs font-semibold text-emerald-400 tracking-wider uppercase">
               {t.footer.quickLinksTitle}
-            </h4>
+            </h3>
             <ul className="space-y-2.5 text-xs sm:text-sm text-slate-300">
               {quickLinks.map((item, idx) => (
                 <li key={idx}>
@@ -110,6 +114,7 @@ export default function Footer({ onOpenDonation }: FooterProps) {
                   ) : item.href && item.href.startsWith("/") ? (
                     <Link
                       href={item.href}
+                      hrefLang={item.href.startsWith("/ar") ? "ar" : item.href === "/" ? "en" : undefined}
                       className="hover:text-emerald-400 transition-colors block py-0.5"
                     >
                       {item.label}
@@ -129,9 +134,9 @@ export default function Footer({ onOpenDonation }: FooterProps) {
 
           {/* ─── End Edge: Connect (matches Header CTA end) ─── */}
           <div className="space-y-4 min-w-[200px]">
-            <h4 className="text-xs font-semibold text-emerald-400 tracking-wider uppercase">
+            <h3 className="text-xs font-semibold text-emerald-400 tracking-wider uppercase">
               {t.footer.contactTitle}
-            </h4>
+            </h3>
             <ul className="space-y-3 text-xs sm:text-sm">
               {/* Email */}
               <li>
@@ -251,6 +256,7 @@ export default function Footer({ onOpenDonation }: FooterProps) {
           <div className="flex items-center gap-4">
             <Link
               href="/admin"
+              rel="nofollow"
               className="text-slate-400 hover:text-emerald-400 font-medium transition-colors"
             >
               {dir === "rtl" ? "لوحة الإدارة" : "Admin Panel"}
