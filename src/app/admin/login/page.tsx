@@ -14,12 +14,18 @@ import {
   EyeOff,
   ArrowRight,
 } from "lucide-react";
-import { adminLoginApi, getAdminAuthSession } from "@/services/applications";
+import { adminLoginApi, getAdminAuthSession, clearAdminAuthSession } from "@/services/applications";
+import {
+  checkAdminLoginAutoRedirect,
+  resolveSafeAdminRedirectTarget,
+} from "@/components/admin/adminAuthFlow";
 
 function AdminLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTarget = searchParams.get("redirect") || "/admin/overview";
+  const rawRedirect = searchParams.get("redirect");
+  const reasonParam = searchParams.get("reason");
+  const redirectTarget = resolveSafeAdminRedirectTarget(rawRedirect);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -27,13 +33,43 @@ function AdminLoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // If already authenticated as admin, redirect to target
+  // Only auto-redirect if existing session passes server-side verification and did not arrive from a failed check
   useEffect(() => {
-    const session = getAdminAuthSession();
-    if (session?.token && (session.admin as { role?: string })?.role === "admin") {
-      router.replace(redirectTarget.startsWith("/admin") ? redirectTarget : "/admin/overview");
+    let isMounted = true;
+    const controller = new AbortController();
+
+    async function verifyExistingSession() {
+      try {
+        const decision = await checkAdminLoginAutoRedirect({
+          rawRedirect,
+          reasonParam,
+          getSession: getAdminAuthSession,
+          clearSession: clearAdminAuthSession,
+          fetchFn: (input, init) => fetch(input, init),
+          signal: controller.signal,
+        });
+
+        if (!isMounted) return;
+
+        if (decision.action === "redirect") {
+          router.replace(decision.target);
+        } else if (decision.errorMessage) {
+          setError((prev) => prev || decision.errorMessage || null);
+        }
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return;
+        }
+      }
     }
-  }, [router, redirectTarget]);
+
+    verifyExistingSession();
+
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
+  }, [router, rawRedirect, reasonParam]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,7 +89,7 @@ function AdminLoginForm() {
         return;
       }
 
-      router.replace(redirectTarget.startsWith("/admin") ? redirectTarget : "/admin/overview");
+      router.replace(redirectTarget);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "فشل تسجيل الدخول. تحقق من البيانات المدخلة.";
       setError(message);

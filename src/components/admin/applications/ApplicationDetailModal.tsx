@@ -59,6 +59,7 @@ export default function ApplicationDetailModal({
 
   const [application, setApplication] = useState<MembershipApplication | null>(initialApplication);
   const [message, setMessage] = useState<string>("");
+  const [errorMessage, setErrorMessage] = useState<string>("");
   const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
   const [createdAccount, setCreatedAccount] = useState<{
     email: string;
@@ -78,6 +79,8 @@ export default function ApplicationDetailModal({
   // Sync state when initialApplication changes or modal opens
   useEffect(() => {
     setApplication(initialApplication);
+    setErrorMessage("");
+    setMessage("");
 
     if (isOpen && initialApplication?.id) {
       if (!initialApplication.chargerPhotoBase64 && !initialApplication.proofFileBase64) {
@@ -268,8 +271,10 @@ export default function ApplicationDetailModal({
 
   const handleApprove = async () => {
     if (!application) return;
+    setErrorMessage("");
+    setMessage("");
     const quota = application.category.includes("طالب") ? 25 : 35;
-    await onUpdateStatus(
+    const result = await onUpdateStatus(
       application.id,
       "approved",
       "تم اعتماد العضوية",
@@ -277,6 +282,14 @@ export default function ApplicationDetailModal({
       notificationChannel,
       customSmsMessage
     );
+    if (result === null) {
+      setErrorMessage(
+        isRTL
+          ? "تعذر اعتماد الطلب على الخادم. يرجى المحاولة مرة أخرى."
+          : "Could not approve application on server. Please try again."
+      );
+      return;
+    }
     setCreatedAccount({
       email: application.email,
     });
@@ -301,8 +314,19 @@ export default function ApplicationDetailModal({
     }, 1800);
   };
 
-  const handleReject = () => {
-    onUpdateStatus(application.id, "rejected", "تم رفض الطلب");
+  const handleReject = async () => {
+    if (!application) return;
+    setErrorMessage("");
+    setMessage("");
+    const result = await onUpdateStatus(application.id, "rejected", "تم رفض الطلب");
+    if (result === null) {
+      setErrorMessage(
+        isRTL
+          ? "تعذر رفض الطلب على الخادم. يرجى المحاولة مرة أخرى."
+          : "Could not reject application on server. Please try again."
+      );
+      return;
+    }
     setMessage(isRTL ? "تم رفض الطلب" : "Application rejected");
     setTimeout(() => {
       setMessage("");
@@ -370,7 +394,14 @@ export default function ApplicationDetailModal({
             </button>
           </div>
 
-          {/* Feedback message banner */}
+          {/* Feedback / Error banners */}
+          {errorMessage && (
+            <div className="bg-rose-50 text-rose-800 px-4 py-2.5 text-xs font-bold text-center border-b border-rose-200 shrink-0 flex items-center justify-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
           {message && (
             <div className="bg-emerald-50 text-emerald-800 px-4 py-2.5 text-xs font-bold text-center border-b border-emerald-200 shrink-0 flex items-center justify-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />

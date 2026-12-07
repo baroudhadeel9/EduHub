@@ -6,7 +6,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { ArrowLeft, ArrowRight, UserPlus, UserCheck, Users } from "lucide-react";
 import { getAdminOverviewApi } from "@/services/applications";
 
-export default function OverviewTopCards() {
+export default function OverviewTopCards({ refreshKey = 0 }: { refreshKey?: number }) {
   const { t, locale, dir } = useLanguage();
   const isRTL = dir === "rtl" || locale === "ar";
   const o = t.admin?.overview;
@@ -21,7 +21,7 @@ export default function OverviewTopCards() {
   useEffect(() => {
     async function loadData() {
       try {
-        const res = await getAdminOverviewApi();
+        const res = await getAdminOverviewApi(refreshKey > 0);
         if (res.topCards) {
           setTopCards(res.topCards);
         }
@@ -30,7 +30,7 @@ export default function OverviewTopCards() {
       }
     }
     loadData();
-  }, []);
+  }, [refreshKey]);
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { getAdminAuthSession, clearAdminAuthSession } from "@/services/applications";
+import { verifyAdminGuardSession } from "@/components/admin/adminAuthFlow";
 import { Loader2 } from "lucide-react";
 
 export default function AdminAuthGuard({ children }: { children: React.ReactNode }) {
@@ -12,68 +13,29 @@ export default function AdminAuthGuard({ children }: { children: React.ReactNode
 
   useEffect(() => {
     let isMounted = true;
+    const controller = new AbortController();
 
     async function verifyAdmin() {
-      // Allow admin login page directly
-      if (pathname === "/admin/login") {
-        if (isMounted) setAuthorized(true);
-        return;
-      }
-
-      const session = getAdminAuthSession();
-      const token = session?.token;
-      const role = (session?.admin as { role?: string })?.role;
-
-      // 1. Initial Local Guard: Must have token and admin role
-      if (!session || !token || token === "admin-session-active" || role !== "admin") {
-        if (isMounted) {
-          setAuthorized(false);
-          router.replace("/login?redirect=" + encodeURIComponent(pathname));
-        }
-        return;
-      }
-
-      // 2. Active Server Verification: Validate token with backend /auth/me
       try {
-        const res = await fetch("/api/proxy/auth/me", {
-          headers: {
-            Accept: "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          cache: "no-store",
+        const result = await verifyAdminGuardSession({
+          pathname,
+          getSession: getAdminAuthSession,
+          clearSession: clearAdminAuthSession,
+          fetchFn: (input, init) => fetch(input, init),
+          signal: controller.signal,
         });
 
-        if (!res.ok) {
-          // Token invalid, expired, or rejected by server
-          clearAdminAuthSession();
-          if (isMounted) {
-            setAuthorized(false);
-            router.replace("/login?redirect=" + encodeURIComponent(pathname));
-          }
-          return;
-        }
+        if (!isMounted) return;
 
-        const data = await res.json();
-        const serverRole = data?.user?.role;
-
-        if (serverRole !== "admin") {
-          // User is authenticated but NOT an admin (e.g. member/student)
-          clearAdminAuthSession();
-          if (isMounted) {
-            setAuthorized(false);
-            router.replace("/login?redirect=" + encodeURIComponent(pathname));
-          }
-          return;
-        }
-
-        if (isMounted) {
+        if (result.status === "authorized") {
           setAuthorized(true);
-        }
-      } catch {
-        // Fail-secure: On network error or server down, do not allow unverified access
-        if (isMounted) {
+        } else {
           setAuthorized(false);
-          router.replace("/login?redirect=" + encodeURIComponent(pathname));
+          router.replace(result.redirectTo);
+        }
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return;
         }
       }
     }
@@ -82,6 +44,7 @@ export default function AdminAuthGuard({ children }: { children: React.ReactNode
 
     return () => {
       isMounted = false;
+      controller.abort();
     };
   }, [router, pathname]);
 

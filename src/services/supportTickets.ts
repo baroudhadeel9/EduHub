@@ -1,7 +1,14 @@
 import { getMemberAuthSession, getAdminHeaders } from "./applications";
 
 const API_BASE_URL =
-  typeof window !== "undefined" ? "/api/proxy" : "https://eduhub-api-uz1z.onrender.com/api";
+  typeof window !== "undefined"
+    ? "/api/proxy"
+    : process.env.BACKEND_API_URL ||
+      process.env.NEXT_PUBLIC_API_BASE_URL ||
+      (process.env.NODE_ENV === "development" ||
+      process.env.DISABLE_CLOUD_FALLBACK === "true"
+        ? "http://127.0.0.1:8000/api"
+        : "https://eduhub-api-uz1z.onrender.com/api");
 
 export type SupportTicketCategory =
   | "power_charging"

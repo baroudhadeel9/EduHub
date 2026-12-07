@@ -98,7 +98,7 @@ export default function AdminOverviewPage() {
           />
 
           {/* Top 3 Statistic & Action Cards */}
-          <OverviewTopCards />
+          <OverviewTopCards refreshKey={refreshKey} />
 
           {/* Live Today's Bookings from Database */}
           <div>
