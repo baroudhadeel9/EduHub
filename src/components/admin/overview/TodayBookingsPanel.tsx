@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { Clock, CalendarDays, Armchair } from "lucide-react";
 import { getAdminOverviewApi, getAdminBookingsApi } from "@/services/applications";
-import { formatHour12 } from "@/utils/dateTime";
+import { formatHour12, getGazaTodayDateString } from "@/utils/dateTime";
 
 export interface TodayBookingItem {
   id?: string | number;
@@ -85,7 +85,7 @@ export default function TodayBookingsPanel({
     if (preloadedBookings !== undefined) return;
     async function loadData() {
       try {
-        const todayStr = new Date().toISOString().split("T")[0];
+        const todayStr = getGazaTodayDateString();
         const [bookingsList, overviewRes] = await Promise.allSettled([
           getAdminBookingsApi(todayStr),
           getAdminOverviewApi(),

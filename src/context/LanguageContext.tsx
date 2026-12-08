@@ -4,6 +4,7 @@ import React, {
   createContext,
   useContext,
   useEffect,
+  useState,
   useSyncExternalStore,
   useCallback,
   useMemo,
@@ -83,7 +84,36 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   }, [locale, setLocale]);
 
   const dir: "rtl" | "ltr" = locale === "ar" ? "rtl" : "ltr";
-  const t = translations[locale];
+  const isAdminRoute = pathname === "/admin" || Boolean(pathname?.startsWith("/admin/"));
+  const [adminDicts, setAdminDicts] = useState<Partial<Record<Locale, Record<string, unknown>>>>({});
+
+  useEffect(() => {
+    if (!isAdminRoute || adminDicts[locale]) return;
+    let active = true;
+    const loader =
+      locale === "ar"
+        ? import("../locales/admin-ar.json")
+        : import("../locales/admin-en.json");
+    loader
+      .then((mod) => {
+        if (!active) return;
+        const dict = (mod.default ?? mod) as Record<string, unknown>;
+        setAdminDicts((prev) => (prev[locale] ? prev : { ...prev, [locale]: dict }));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isAdminRoute, locale, adminDicts]);
+
+  const baseT = translations[locale];
+  const t = useMemo<Translation>(
+    () =>
+      isAdminRoute && adminDicts[locale]
+        ? { ...baseT, admin: adminDicts[locale] }
+        : baseT,
+    [baseT, isAdminRoute, adminDicts, locale]
+  );
 
   useEffect(() => {
     document.documentElement.lang = locale;

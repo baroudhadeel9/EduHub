@@ -36,9 +36,9 @@ export default function VisitorPassPage() {
                   src="/images/logo.png"
                   alt="إديو هب غزة | EduHub Gaza"
                   fill
+                  sizes="(max-width: 640px) 128px, 144px"
                   className="object-contain object-start"
                   priority
-                  unoptimized
                 />
               </div>
             </Link>

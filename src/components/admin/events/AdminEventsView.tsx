@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
 import { useLanguage } from "@/context/LanguageContext";
 import AdminSidebar from "@/components/admin/AdminSidebar";
@@ -78,8 +78,10 @@ export default function AdminEventsView() {
   const [registrationsModalOpen, setRegistrationsModalOpen] = useState(false);
   const [eventForRegistrations, setEventForRegistrations] = useState<EventItem | null>(null);
 
-  // Active top announcement ID
+  // Active top announcement ID & mutation locks
   const [activeAnnouncementId, setActiveAnnouncementId] = useState<number | null>(null);
+  const announcementLockRef = useRef<boolean>(false);
+  const eventMutationLocksRef = useRef<Set<number>>(new Set());
 
   const loadAnnouncementInfo = useCallback(async () => {
     try {
@@ -98,6 +100,8 @@ export default function AdminEventsView() {
   }, []);
 
   const handleSetAsAnnouncement = async (event: EventItem) => {
+    if (announcementLockRef.current) return;
+    announcementLockRef.current = true;
     const isAlreadyActive = activeAnnouncementId === event.id;
     try {
       if (isAlreadyActive) {
@@ -135,6 +139,8 @@ export default function AdminEventsView() {
       loadEvents();
     } catch (err) {
       console.error("Failed to toggle workshop announcement", err);
+    } finally {
+      announcementLockRef.current = false;
     }
   };
 
@@ -213,6 +219,8 @@ export default function AdminEventsView() {
 
   // Instant 1-Click Status Toggle ("تمت الورشة" <-> "إعادة فتح كورشة قادمة")
   const handleToggleStatus = async (event: EventItem, newStatus: "scheduled" | "completed") => {
+    if (eventMutationLocksRef.current.has(event.id)) return;
+    eventMutationLocksRef.current.add(event.id);
     const prevEvents = [...events];
     const prevCounts = { ...counts };
 
@@ -273,6 +281,8 @@ export default function AdminEventsView() {
       console.error("Failed to update status, reverting:", err);
       setEvents(prevEvents);
       setCounts(prevCounts);
+    } finally {
+      eventMutationLocksRef.current.delete(event.id);
     }
   };
 
@@ -300,6 +310,8 @@ export default function AdminEventsView() {
 
   // Optimistic Archive / Restore
   const handleToggleArchive = async (event: EventItem) => {
+    if (eventMutationLocksRef.current.has(event.id)) return;
+    eventMutationLocksRef.current.add(event.id);
     const isCurrentlyArchived = Boolean(event.is_archived || event.status === "archived");
     const newArchived = !isCurrentlyArchived;
 
@@ -347,6 +359,8 @@ export default function AdminEventsView() {
       // Revert on error
       setEvents(prevEvents);
       setCounts(prevCounts);
+    } finally {
+      eventMutationLocksRef.current.delete(event.id);
     }
   };
 

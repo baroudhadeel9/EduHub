@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -34,12 +34,22 @@ export default function SupportTicketsView() {
   // Filters
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [debouncedSearch, setDebouncedSearch] = useState<string>("");
 
   // Ticket being edited / replied to
   const [replyingTicketId, setReplyingTicketId] = useState<number | null>(null);
   const [replyText, setReplyText] = useState<string>("");
   const [savingId, setSavingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const deleteLockRef = useRef<Set<number>>(new Set());
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   const fetchTickets = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -48,7 +58,7 @@ export default function SupportTicketsView() {
     try {
       const res = await getAdminSupportTicketsApi({
         status: statusFilter,
-        search: searchQuery,
+        search: debouncedSearch,
       });
 
       if (res.success) {
@@ -61,7 +71,7 @@ export default function SupportTicketsView() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [statusFilter, searchQuery]);
+  }, [statusFilter, debouncedSearch]);
 
   useEffect(() => {
     fetchTickets();
@@ -102,8 +112,11 @@ export default function SupportTicketsView() {
   };
 
   const handleDelete = async (ticketId: number) => {
+    if (deleteLockRef.current.has(ticketId)) return;
     if (!confirm("هل أنت متأكد من رغبتك في حذف هذه المشكلة؟")) return;
 
+    deleteLockRef.current.add(ticketId);
+    setDeletingId(ticketId);
     try {
       const res = await deleteAdminSupportTicketApi(ticketId);
       if (res.success) {
@@ -114,6 +127,9 @@ export default function SupportTicketsView() {
       }
     } catch {
       alert("حدث خطأ في الاتصال بالخادم.");
+    } finally {
+      deleteLockRef.current.delete(ticketId);
+      setDeletingId((prev) => (prev === ticketId ? null : prev));
     }
   };
 
@@ -365,10 +381,15 @@ export default function SupportTicketsView() {
                       <button
                         type="button"
                         onClick={() => handleDelete(ticket.id)}
-                        className="p-1.5 rounded-xl border border-slate-200/70 hover:border-red-300 hover:bg-red-50 text-slate-400 hover:text-red-600 transition-all cursor-pointer"
+                        disabled={deletingId === ticket.id}
+                        className="p-1.5 rounded-xl border border-slate-200/70 hover:border-red-300 hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed text-slate-400 hover:text-red-600 transition-all cursor-pointer"
                         title="حذف التذكرة"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        {deletingId === ticket.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}
                       </button>
                     </div>
                   </div>

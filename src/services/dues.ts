@@ -1,0 +1,279 @@
+import { API_BASE_URL, getAdminHeaders } from "./apiClient";
+
+export interface MemberDueItem {
+  id: number | string;
+  name: string;
+  email: string;
+  phone: string;
+  member_type: string;
+  type: string;
+  status: string;
+  hours_limit: number;
+  hours_used: number;
+  extra_hours: number;
+  due_amount: number;
+  hourly_rate: number;
+  month: string;
+  reason?: string | null;
+  notes?: string | null;
+  quota_id?: number | null;
+  joined_at?: string | null;
+}
+
+export interface GetAdminDuesResponse {
+  success: boolean;
+  data: MemberDueItem[];
+  count: number;
+  summary: {
+    total_amount: number;
+    total_extra_hours: number;
+    total_members_with_dues: number;
+  };
+}
+
+/**
+ * Fetch members with financial dues for Admin
+ */
+export async function getAdminDuesApi(params?: {
+  query?: string;
+  type?: string;
+  onlyDebtors?: boolean;
+}): Promise<GetAdminDuesResponse> {
+  try {
+    const searchParams = new URLSearchParams();
+    if (params?.query) searchParams.append("query", params.query);
+    if (params?.type && params.type !== "all") searchParams.append("type", params.type);
+    if (params?.onlyDebtors !== undefined) {
+      searchParams.append("onlyDebtors", String(params.onlyDebtors));
+    }
+
+    const queryStr = searchParams.toString() ? `?${searchParams.toString()}` : "";
+    const response = await fetch(`${API_BASE_URL}/admin/dues${queryStr}`, {
+      method: "GET",
+      headers: getAdminHeaders(),
+      cache: "no-store",
+    });
+
+    if (response.ok) {
+      return await response.json();
+    }
+  } catch {
+    // fallback
+  }
+
+  // Graceful fallback from admin members list if backend dues endpoint isn't reached yet
+  try {
+    const membersRes = await fetch(`${API_BASE_URL}/admin/members`, {
+      method: "GET",
+      headers: getAdminHeaders(),
+      cache: "no-store",
+    });
+    const membersJson = membersRes.ok ? await membersRes.json() : { data: [] };
+    const members = Array.isArray(membersJson?.data) ? membersJson.data : [];
+    const debtors = (members as Array<Record<string, unknown>>)
+      .map((m) => {
+        const extraHours = Number(m.extra_hours || m.extraHours || 0);
+        const dueAmount = Number(m.due_amount || m.dueAmount || m.extra_amount_due || 0);
+        const hourlyRate = Number(m.hourly_extra_rate || m.hourly_rate || 2);
+        return {
+          id: m.id as number | string,
+          name: String(m.name || ""),
+          email: String(m.email || ""),
+          phone: String(m.phone || ""),
+          member_type: String(m.member_type || m.type || "student"),
+          type: String(m.member_type || m.type || "student"),
+          status: String(m.status || "active"),
+          hours_limit: Number(m.hours_limit || m.hoursLimit || 35),
+          hours_used: Number(m.hours_used || m.hoursUsed || 0),
+          extra_hours: extraHours,
+          due_amount: dueAmount,
+          hourly_rate: hourlyRate,
+          month: new Date().toISOString().slice(0, 7),
+          joined_at: (m.joinedDate as string) || null,
+        };
+      })
+      .filter((m) => (params?.onlyDebtors === false ? true : m.due_amount > 0));
+
+    const totalAmount = debtors.reduce((sum, d) => sum + d.due_amount, 0);
+    const totalExtraHours = debtors.reduce((sum, d) => sum + d.extra_hours, 0);
+
+    return {
+      success: true,
+      data: debtors,
+      count: debtors.length,
+      summary: {
+        total_amount: totalAmount,
+        total_extra_hours: totalExtraHours,
+        total_members_with_dues: debtors.length,
+      },
+    };
+  } catch {
+    return {
+      success: true,
+      data: [],
+      count: 0,
+      summary: { total_amount: 0, total_extra_hours: 0, total_members_with_dues: 0 },
+    };
+  }
+}
+
+/**
+ * Settle member financial dues
+ */
+export async function settleMemberDuesApi(
+  id: number | string,
+  data?: { amount?: number; payment_method?: string; notes?: string }
+) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/admin/dues/${id}/settle`, {
+      method: "POST",
+      headers: getAdminHeaders({
+        "Content-Type": "application/json",
+      }),
+      body: JSON.stringify(data || {}),
+    });
+
+    if (response.ok) {
+      return await response.json();
+    }
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.message || "فشل تسوية المستحقات.");
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : "فشل تسوية المستحقات.";
+    throw new Error(msg);
+  }
+}
+
+/**
+ * Record / Add financial due on a member or external debtor
+ */
+export async function createMemberDueApi(data: {
+  user_id?: number | string;
+  name?: string;
+  phone?: string;
+  email?: string;
+  member_type?: string;
+  amount: number;
+  extra_hours?: number;
+  notes?: string;
+}): Promise<{
+  success: boolean;
+  message: string;
+  data: {
+    id: number;
+    name: string;
+    email: string;
+    phone: string | null;
+    member_type: string;
+    due_amount: number;
+    extra_hours: number;
+    is_external?: boolean;
+  };
+}> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/admin/dues`, {
+      method: "POST",
+      headers: getAdminHeaders({
+        "Content-Type": "application/json",
+      }),
+      body: JSON.stringify(data),
+    });
+
+    const resJson = await response.json().catch(() => ({}));
+    if (!response.ok || resJson.success === false) {
+      throw new Error(resJson.message || "فشل تسجيل المستحق المالي.");
+    }
+
+    return resJson;
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : "فشل تسجيل المستحق المالي.";
+    throw new Error(msg);
+  }
+}
+
+/**
+ * Adjust (Increase or Decrease) member or visitor financial due
+ */
+export async function adjustMemberDueApi(
+  memberId: number | string,
+  payload: {
+    action: "increase" | "decrease";
+    amount: number;
+    notes?: string;
+  }
+): Promise<{
+  success: boolean;
+  message: string;
+  data: {
+    member_id: number | string;
+    name: string;
+    action: "increase" | "decrease";
+    adjusted_amount: number;
+    new_due_amount: number;
+  };
+}> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/admin/dues/${memberId}/adjust`, {
+      method: "POST",
+      headers: getAdminHeaders({
+        "Content-Type": "application/json",
+      }),
+      body: JSON.stringify(payload),
+    });
+
+    const resJson = await response.json().catch(() => ({}));
+    if (!response.ok || resJson.success === false) {
+      throw new Error(resJson.message || "فشل تعديل المستحق المالي.");
+    }
+
+    return resJson;
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : "فشل تعديل المستحق المالي.";
+    throw new Error(msg);
+  }
+}
+
+export interface DuesSettlementItem {
+  id: number;
+  member_name: string;
+  member_phone: string | null;
+  member_type: string | null;
+  admin_name: string;
+  amount: number;
+  extra_hours: number;
+  month_year: string;
+  payment_method: string;
+  notes: string | null;
+  settled_at: string | null;
+}
+
+export interface GetDuesHistoryResponse {
+  success: boolean;
+  data: DuesSettlementItem[];
+  count: number;
+  total_collected: number;
+}
+
+/**
+ * Fetch audit log of past dues settlements
+ */
+export async function getDuesHistoryApi(
+  memberId?: number | string
+): Promise<GetDuesHistoryResponse> {
+  try {
+    const query = memberId ? `?member_id=${memberId}` : "";
+    const response = await fetch(`${API_BASE_URL}/admin/dues/history${query}`, {
+      method: "GET",
+      headers: getAdminHeaders(),
+      cache: "no-store",
+    });
+
+    if (response.ok) {
+      return await response.json();
+    }
+  } catch {
+    // fallback
+  }
+
+  return { success: false, data: [], count: 0, total_collected: 0 };
+}

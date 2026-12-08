@@ -9,6 +9,7 @@ import {
   updateAttendeeStatusApi,
   deleteAttendeeApi,
 } from "@/services/events";
+import { exportEventAttendeesCsv } from "./exportEventAttendeesCsv";
 import {
   Users,
   Search,
@@ -254,70 +255,7 @@ export default function AdminAttendeesView({
       return;
     }
 
-    const headers = [
-      "الرقم",
-      "الاسم",
-      "الورشة",
-      "الهاتف (واتساب)",
-      "العمر",
-      "الجنس",
-      "التخصص",
-      "الجامعة",
-      "البريد الإلكتروني",
-      "سبب الاهتمام بالورشة",
-      "إجابات الأسئلة الإضافية",
-      "حالة الطلب",
-      "حالة الحضور الفعلي",
-      "تاريخ التسجيل",
-    ];
-
-    const cleanCell = (str: string) => `"${(str || "").replace(/"/g, '""').replace(/[\r\n]+/g, " ").trim()}"`;
-
-    const rows = attendees.map((a, idx) => {
-      let customAnswersStr = "";
-      if (a.custom_answers && typeof a.custom_answers === "object") {
-        customAnswersStr = Object.entries(a.custom_answers)
-          .map(([qid, ans]) => `${qid}: ${ans}`)
-          .join(" | ");
-      }
-
-      const genderLabel = a.gender === "male" ? "ذكر" : a.gender === "female" ? "أنثى" : a.gender || "";
-      const attendanceLabel =
-        a.attendance_status === "attended"
-          ? "حضر الورشة فعلياً"
-          : a.attendance_status === "absent"
-          ? "غائب"
-          : "بانتظار الحضور";
-
-      return [
-        idx + 1,
-        cleanCell(a.name || ""),
-        cleanCell(a.event_title || selectedEvent.title || ""),
-        cleanCell(a.phone || ""),
-        a.age || "",
-        cleanCell(genderLabel),
-        cleanCell(a.specialty || ""),
-        cleanCell(a.university || ""),
-        cleanCell(a.email || ""),
-        cleanCell(a.motivation || ""),
-        cleanCell(customAnswersStr),
-        a.status === "accepted" ? "مقبول" : a.status === "rejected" ? "مرفوض" : "قيد المراجعة",
-        cleanCell(attendanceLabel),
-        cleanCell(a.registered_at || a.created_at || ""),
-      ];
-    });
-
-    const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    const cleanTitle = (selectedEvent.title || "workshop").replace(/[/\\?%*:|"<>]/g, "_").replace(/\s+/g, "_");
-    const fileName = `attendance_${cleanTitle}_${new Date().toISOString().split("T")[0]}.csv`;
-    link.setAttribute("download", fileName);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    exportEventAttendeesCsv(selectedEvent, attendees);
   };
 
   return (

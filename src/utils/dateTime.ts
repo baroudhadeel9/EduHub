@@ -1,3 +1,17 @@
+// Helper to get current date string (YYYY-MM-DD) strictly in Asia/Gaza timezone
+export function getGazaTodayDateString(): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Gaza",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  } catch {
+    return getLocalDateString(0);
+  }
+}
+
 // Helper to get local date string YYYY-MM-DD
 export function getLocalDateString(offsetDays: number = 0, baseDateStr?: string): string {
   const d = baseDateStr ? new Date(baseDateStr) : new Date();

@@ -30,9 +30,9 @@ export default function LoginPage() {
                 src="/images/logo.png"
                 alt="إديو هب غزة | EduHub Gaza"
                 fill
+                sizes="144px"
                 className="object-contain object-start"
                 priority
-                unoptimized
               />
             </div>
           </Link>

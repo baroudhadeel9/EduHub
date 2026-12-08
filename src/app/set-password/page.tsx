@@ -106,9 +106,9 @@ function SetPasswordForm() {
               src="/images/logo.png"
               alt="EduHub Logo"
               fill
+              sizes="144px"
               className="object-contain object-start transition-transform group-hover:scale-102"
               priority
-              unoptimized
             />
           </div>
         </Link>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { MembershipApplication } from "./data";
@@ -105,6 +105,17 @@ export default function ApplicationDetailModal({
   const [chargerPhotoBlobUrl, setChargerPhotoBlobUrl] = useState<string | null>(null);
   const [isLoadingChargerPhoto, setIsLoadingChargerPhoto] = useState<boolean>(false);
   const [chargerPhotoError, setChargerPhotoError] = useState<string>("");
+  const [isProcessingAction, setIsProcessingAction] = useState<boolean>(false);
+  const actionLockRef = useRef<boolean>(false);
+  const actionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (actionTimerRef.current) {
+        clearTimeout(actionTimerRef.current);
+      }
+    };
+  }, []);
 
   // Clean up blob URLs
   useEffect(() => {
@@ -267,68 +278,82 @@ export default function ApplicationDetailModal({
   };
 
   const handleApprove = async () => {
-    if (!application) return;
+    if (!application || actionLockRef.current) return;
+    actionLockRef.current = true;
+    setIsProcessingAction(true);
     setErrorMessage("");
     setMessage("");
-    const quota = application.category.includes("طالب") ? 25 : 35;
-    const result = await onUpdateStatus(
-      application.id,
-      "approved",
-      "تم اعتماد العضوية",
-      quota,
-      notificationChannel,
-      customSmsMessage
-    );
-    if (result === null) {
-      setErrorMessage(
-        isRTL
-          ? "تعذر اعتماد الطلب على الخادم. يرجى المحاولة مرة أخرى."
-          : "Could not approve application on server. Please try again."
+    try {
+      const quota = application.category.includes("طالب") ? 25 : 35;
+      const result = await onUpdateStatus(
+        application.id,
+        "approved",
+        "تم اعتماد العضوية",
+        quota,
+        notificationChannel,
+        customSmsMessage
       );
-      return;
-    }
-    setCreatedAccount({
-      email: application.email,
-    });
-    const feedback =
-      notificationChannel === "sms"
-        ? (isRTL
-            ? "تم اعتماد العضوية وإرسال رسالة SMS للعضو بنجاح!"
-            : "Membership approved! SMS sent.")
-        : notificationChannel === "email"
-        ? (isRTL
-            ? "تم اعتماد العضوية وإرسال بريد تعيين كلمة المرور بنجاح!"
-            : "Membership approved! Password setup email sent.")
-        : (isRTL
-            ? "تم اعتماد العضوية بنجاح!"
-            : "Membership approved successfully!");
+      if (result === null) {
+        setErrorMessage(
+          isRTL
+            ? "تعذر اعتماد الطلب على الخادم. يرجى المحاولة مرة أخرى."
+            : "Could not approve application on server. Please try again."
+        );
+        return;
+      }
+      setCreatedAccount({
+        email: application.email,
+      });
+      const feedback =
+        notificationChannel === "sms"
+          ? (isRTL
+              ? "تم اعتماد العضوية وإرسال رسالة SMS للعضو بنجاح!"
+              : "Membership approved! SMS sent.")
+          : notificationChannel === "email"
+          ? (isRTL
+              ? "تم اعتماد العضوية وإرسال بريد تعيين كلمة المرور بنجاح!"
+              : "Membership approved! Password setup email sent.")
+          : (isRTL
+              ? "تم اعتماد العضوية بنجاح!"
+              : "Membership approved successfully!");
 
-    setMessage(feedback);
-    setTimeout(() => {
-      setMessage("");
-      onClose();
-      router.push("/admin/members");
-    }, 1800);
+      setMessage(feedback);
+      actionTimerRef.current = setTimeout(() => {
+        setMessage("");
+        onClose();
+        router.push("/admin/members");
+      }, 1800);
+    } finally {
+      actionLockRef.current = false;
+      setIsProcessingAction(false);
+    }
   };
 
   const handleReject = async () => {
-    if (!application) return;
+    if (!application || actionLockRef.current) return;
+    actionLockRef.current = true;
+    setIsProcessingAction(true);
     setErrorMessage("");
     setMessage("");
-    const result = await onUpdateStatus(application.id, "rejected", "تم رفض الطلب");
-    if (result === null) {
-      setErrorMessage(
-        isRTL
-          ? "تعذر رفض الطلب على الخادم. يرجى المحاولة مرة أخرى."
-          : "Could not reject application on server. Please try again."
-      );
-      return;
+    try {
+      const result = await onUpdateStatus(application.id, "rejected", "تم رفض الطلب");
+      if (result === null) {
+        setErrorMessage(
+          isRTL
+            ? "تعذر رفض الطلب على الخادم. يرجى المحاولة مرة أخرى."
+            : "Could not reject application on server. Please try again."
+        );
+        return;
+      }
+      setMessage(isRTL ? "تم رفض الطلب" : "Application rejected");
+      actionTimerRef.current = setTimeout(() => {
+        setMessage("");
+        onClose();
+      }, 1200);
+    } finally {
+      actionLockRef.current = false;
+      setIsProcessingAction(false);
     }
-    setMessage(isRTL ? "تم رفض الطلب" : "Application rejected");
-    setTimeout(() => {
-      setMessage("");
-      onClose();
-    }, 1200);
   };
 
   const isStudent = application.category.includes("طالب");
@@ -765,18 +790,28 @@ export default function ApplicationDetailModal({
                 <button
                   type="button"
                   onClick={handleApprove}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
+                  disabled={isProcessingAction}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
+                  {isProcessingAction ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4" />
+                  )}
                   <span>{isRTL ? "اعتماد الطلب" : "Approve"}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleReject}
-                  className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-1.5"
+                  disabled={isProcessingAction}
+                  className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-60 disabled:cursor-not-allowed border border-rose-200 text-rose-700 text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-1.5"
                 >
-                  <XCircle className="w-4 h-4" />
+                  {isProcessingAction ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <XCircle className="w-4 h-4" />
+                  )}
                   <span>{isRTL ? "رفض" : "Reject"}</span>
                 </button>
               </div>

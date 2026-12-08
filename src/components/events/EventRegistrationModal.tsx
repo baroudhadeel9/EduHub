@@ -18,9 +18,7 @@ import {
 import {
   X,
   Sparkles,
-  Calendar,
   Clock,
-  MapPin,
   CheckCircle2,
   AlertCircle,
   Phone,

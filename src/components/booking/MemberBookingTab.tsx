@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
@@ -61,13 +61,6 @@ const formatHour12 = (timeStr?: string): string => {
   if (hour > 12) hour -= 12;
   if (hour === 0) hour = 12;
   return minute === "00" ? `${hour} ${period}` : `${hour}:${minute} ${period}`;
-};
-
-const getFormattedRoomName = (nameAr: string, roomKey?: string) => {
-  if (roomKey === "female_hall" || nameAr?.includes("إناث") || nameAr?.includes("صبايا")) {
-    return "صالة الإناث";
-  }
-  return "صالة الشباب";
 };
 
 const mapRawBookingToMemberBooking = (b: Record<string, unknown>): MemberBooking => {
@@ -159,10 +152,6 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
   const [loadingSeats, setLoadingSeats] = useState<boolean>(false);
   const [maxBookingDateStr, setMaxBookingDateStr] = useState<string>("");
   const [windowNotice, setWindowNotice] = useState<string>("");
-
-  const activeRoom = useMemo(() => {
-    return availableRooms.find((r) => r.id === selectedRoomId) || availableRooms[0] || null;
-  }, [availableRooms, selectedRoomId]);
 
   // Dynamic Shift & Hourly Time-Slot Sharing State
   const [bookingStartTime, setBookingStartTime] = useState<string>("09:00");
@@ -553,8 +542,14 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
     }
   };
 
-  // Cancel booking handler
+  const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null);
+  const cancellingLockRef = useRef<string | null>(null);
+
+  // Cancel booking handler (protected against duplicate clicks)
   const handleCancelBooking = async (bookingId: string) => {
+    if (cancellingLockRef.current === bookingId) return;
+    cancellingLockRef.current = bookingId;
+    setCancellingBookingId(bookingId);
     try {
       if (isLoggedIn) {
         const res = await cancelMemberBookingApi(undefined, bookingId);
@@ -590,6 +585,9 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "";
       setBookingError(msg || (isRTL ? "تعذر إلغاء الحجز." : "Failed to cancel booking."));
+    } finally {
+      cancellingLockRef.current = null;
+      setCancellingBookingId(null);
     }
   };
 
@@ -659,6 +657,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
             <MemberBookingsList
               bookings={bookings}
               onCancelBooking={handleCancelBooking}
+              cancellingId={cancellingBookingId}
             />
           )}
 

@@ -33,11 +33,13 @@ export default function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
     };
   }, [pathname]);
 
-  // ScrollSpy: highlight the currently viewed section in the navigation
+  // ScrollSpy: highlight the currently viewed section in the navigation (rAF-throttled)
   useEffect(() => {
     const sectionIds = ["hero", "dashboard", "transparency", "booking-section", "gallery", "faq"];
+    let rafId: number | null = null;
 
-    const handleScroll = () => {
+    const updateActiveSection = () => {
+      rafId = null;
       const scrollPosition = window.scrollY + 140;
 
       // If at the bottom of the page, activate the last section (faq)
@@ -45,7 +47,7 @@ export default function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
         window.innerHeight + window.scrollY >=
         document.documentElement.scrollHeight - 60
       ) {
-        setActiveSection("faq");
+        setActiveSection((prev) => (prev === "faq" ? prev : "faq"));
         return;
       }
 
@@ -54,18 +56,27 @@ export default function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
         if (el) {
           const top = el.offsetTop;
           if (scrollPosition >= top) {
-            setActiveSection(sectionIds[i]);
+            const nextId = sectionIds[i];
+            setActiveSection((prev) => (prev === nextId ? prev : nextId));
             return;
           }
         }
       }
-      setActiveSection("hero");
+      setActiveSection((prev) => (prev === "hero" ? prev : "hero"));
+    };
+
+    const handleScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateActiveSection);
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll();
+    updateActiveSection();
 
-    return () => window.removeEventListener("scroll", handleScroll);
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   const navLinks = [
@@ -94,9 +105,9 @@ export default function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
                   src="/images/logo.png"
                   alt="إديو هب غزة | EduHub Gaza"
                   fill
+                  sizes="(max-width: 640px) 144px, 160px"
                   className="object-contain object-start"
                   priority
-                  unoptimized
                 />
               </div>
             </a>

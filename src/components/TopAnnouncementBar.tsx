@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useLanguage } from "@/context/LanguageContext";
 import {
@@ -8,8 +9,13 @@ import {
   EventItem,
   getPublicAnnouncementApi,
 } from "@/services/events";
-import EventRegistrationModal from "@/components/events/EventRegistrationModal";
 import { sanitizeExternalUrl } from "@/utils/url";
+import { getGazaTodayDateString } from "@/utils/dateTime";
+
+const EventRegistrationModal = dynamic(
+  () => import("@/components/events/EventRegistrationModal"),
+  { ssr: false }
+);
 import {
   Sparkles,
   ArrowRight,
@@ -23,7 +29,6 @@ export default function TopAnnouncementBar() {
   const { locale, dir } = useLanguage();
   const isRTL = locale === "ar" || dir === "rtl";
 
-  const [mounted, setMounted] = useState(false);
   const [config, setConfig] = useState<AnnouncementConfig | null>(null);
   const [isDismissed, setIsDismissed] = useState(false);
   const [isRegModalOpen, setIsRegModalOpen] = useState(false);
@@ -34,19 +39,20 @@ export default function TopAnnouncementBar() {
   };
 
   useEffect(() => {
-    setMounted(true);
-
-    try {
-      const stored = localStorage.getItem("eduhub_active_announcement");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed && (parsed.enabled || parsed.is_active) && parsed.text) {
-          setConfig(parsed);
-        }
-      }
-    } catch {}
-
     let isMounted = true;
+
+    Promise.resolve().then(() => {
+      if (!isMounted) return;
+      try {
+        const stored = localStorage.getItem("eduhub_active_announcement");
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed && (parsed.enabled || parsed.is_active) && parsed.text) {
+            setConfig(parsed);
+          }
+        }
+      } catch {}
+    });
 
     async function fetchAnnouncement(force = false) {
       const now = Date.now();
@@ -99,7 +105,7 @@ export default function TopAnnouncementBar() {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const isEnabled = Boolean(config && (config.enabled || (config as any)?.is_active));
-  if (!mounted || isDismissed || !config || !isEnabled || !config.text) {
+  if (isDismissed || !config || !isEnabled || !config.text) {
     return null;
   }
 
@@ -135,7 +141,7 @@ export default function TopAnnouncementBar() {
     title: config.text || (isRTL ? "ورشة عمل تدريبية" : "Training Workshop"),
     type: "تدريب عملي",
     tag: "EduHub",
-    event_date: new Date().toISOString().split("T")[0],
+    event_date: getGazaTodayDateString(),
     image: "/images/hero-workspace.jpg",
     image_url: "/images/hero-workspace.jpg",
     status: "scheduled",
@@ -166,8 +172,12 @@ export default function TopAnnouncementBar() {
                   src={activeEvent.image_url}
                   alt=""
                   fill
+                  sizes="24px"
                   className="object-cover"
-                  unoptimized
+                  unoptimized={Boolean(
+                    activeEvent.image_url.startsWith("/api/") ||
+                    activeEvent.image_url.startsWith("http")
+                  )}
                 />
               </div>
             )}
@@ -230,10 +240,10 @@ export default function TopAnnouncementBar() {
         </div>
       </aside>
 
-      {/* Registration Modal */}
-      {actionType === "event_registration" && (
+      {/* Registration Modal (Lazy loaded only when opened) */}
+      {actionType === "event_registration" && isRegModalOpen && (
         <EventRegistrationModal
-          isOpen={isRegModalOpen}
+          isOpen={true}
           onClose={() => setIsRegModalOpen(false)}
           event={activeEvent}
         />

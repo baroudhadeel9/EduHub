@@ -14,7 +14,6 @@ import {
   Sparkles,
   ArrowRight,
   ArrowLeft,
-  X,
 } from "lucide-react";
 
 interface HeroSectionProps {
@@ -44,75 +43,59 @@ export default function HeroSection({ onOpenBooking, onOpenDonation }: HeroSecti
           animation: shimmer-line 3s linear infinite;
         }
 
-        /* ── Staggered Side Text Item Entrance (Slow, noticeable and graceful) ── */
+        /* ── Subtle, LCP-safe entrance motion (remains immediately visible at opacity: 1) ── */
         @keyframes textItemFromRight {
           0% {
-            opacity: 0;
-            transform: translateX(65px);
+            transform: translateX(14px);
           }
           100% {
-            opacity: 1;
             transform: translateX(0);
           }
         }
         @keyframes textItemFromLeft {
           0% {
-            opacity: 0;
-            transform: translateX(-65px);
+            transform: translateX(-14px);
           }
           100% {
-            opacity: 1;
             transform: translateX(0);
           }
         }
 
-        /* ── Slow Image Entrance (Glides in slowly, then settles firmly in place) ── */
         @keyframes heroImageSlowFromLeft {
           0% {
-            opacity: 0;
-            transform: translateX(-80px) scale(0.92);
-          }
-          65% {
-            opacity: 1;
+            transform: translateX(-16px) scale(0.985);
           }
           100% {
-            opacity: 1;
             transform: translateX(0) scale(1);
           }
         }
         @keyframes heroImageSlowFromRight {
           0% {
-            opacity: 0;
-            transform: translateX(80px) scale(0.92);
-          }
-          65% {
-            opacity: 1;
+            transform: translateX(16px) scale(0.985);
           }
           100% {
-            opacity: 1;
             transform: translateX(0) scale(1);
           }
         }
 
         .anim-text-item-rtl {
-          animation: textItemFromRight 1.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+          animation: textItemFromRight 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
         }
         .anim-text-item-ltr {
-          animation: textItemFromLeft 1.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+          animation: textItemFromLeft 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
         }
 
-        .anim-delay-badge { animation-delay: 0.1s; }
-        .anim-delay-title { animation-delay: 0.28s; }
-        .anim-delay-desc { animation-delay: 0.46s; }
-        .anim-delay-ctas { animation-delay: 0.65s; }
-        .anim-delay-trust { animation-delay: 0.82s; }
+        .anim-delay-badge { animation-delay: 0s; }
+        .anim-delay-title { animation-delay: 0.04s; }
+        .anim-delay-desc { animation-delay: 0.08s; }
+        .anim-delay-ctas { animation-delay: 0.12s; }
+        .anim-delay-trust { animation-delay: 0.16s; }
 
-        /* Slow image motion (1.6s) that settles solidly in place */
         .anim-image-slow-rtl {
-          animation: heroImageSlowFromLeft 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+          animation: heroImageSlowFromLeft 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
         }
         .anim-image-slow-ltr {
-          animation: heroImageSlowFromRight 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+          animation: heroImageSlowFromRight 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
         }
 
         @media (prefers-reduced-motion: reduce) {

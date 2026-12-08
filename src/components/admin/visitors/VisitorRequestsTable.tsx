@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import { useLanguage } from "@/context/LanguageContext";
+import { getGazaTodayDateString } from "@/utils/dateTime";
 import {
   Search,
   Calendar as CalendarIcon,
@@ -14,9 +16,10 @@ import {
   Menu,
 } from "lucide-react";
 import { VisitorRequest } from "./types";
-import RejectReasonModal from "./RejectReasonModal";
-import ApproveSuccessModal from "./ApproveSuccessModal";
-import VisitorDetailModal from "./VisitorDetailModal";
+
+const RejectReasonModal = dynamic(() => import("./RejectReasonModal"), { ssr: false });
+const ApproveSuccessModal = dynamic(() => import("./ApproveSuccessModal"), { ssr: false });
+const VisitorDetailModal = dynamic(() => import("./VisitorDetailModal"), { ssr: false });
 import {
   getAdminVisitorRequestsApi,
   updateVisitorRequestStatusApi,
@@ -43,14 +46,6 @@ interface RawVisitorRequest {
   seat_label?: string;
   room?: { id?: number; name_ar?: string; room_key?: string };
   seat?: { id?: number; seat_number?: number; label?: string };
-}
-
-// Helper to get local date string YYYY-MM-DD
-function getLocalDateString(d: Date = new Date()): string {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 // Helper to parse visit_date into clean YYYY-MM-DD
@@ -90,10 +85,11 @@ export default function VisitorRequestsTable({ onOpenMobileMenu }: VisitorReques
   const [rejectingItem, setRejectingItem] = useState<VisitorRequest | null>(null);
   const [approvedItem, setApprovedItem] = useState<VisitorRequest | null>(null);
   const [passSentId, setPassSentId] = useState<string | null>(null);
+  const actionInFlightRef = useRef<boolean>(false);
 
   // Filter out rejected and expired requests right at mapping
   const mapRawRequests = (data: RawVisitorRequest[]): VisitorRequest[] => {
-    const todayStr = getLocalDateString();
+    const todayStr = getGazaTodayDateString();
     return (data || [])
       .filter((r) => r.status !== "rejected" && r.status !== "مرفوض")
       .filter((r) => {
@@ -239,7 +235,8 @@ export default function VisitorRequestsTable({ onOpenMobileMenu }: VisitorReques
   };
 
   const handleApprove = async (req: VisitorRequest, seatId?: number, roomId?: number) => {
-    const today = getLocalDateString();
+    if (actionInFlightRef.current) return;
+    const today = getGazaTodayDateString();
     if (req.visitDate !== "-" && req.visitDate < today) {
       alert(
         isRTL
@@ -249,6 +246,7 @@ export default function VisitorRequestsTable({ onOpenMobileMenu }: VisitorReques
       return;
     }
 
+    actionInFlightRef.current = true;
     try {
       const updatedData = await updateVisitorRequestStatusApi(
         req.id,
@@ -282,6 +280,8 @@ export default function VisitorRequestsTable({ onOpenMobileMenu }: VisitorReques
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : null;
       alert(message || "تعذر اعتماد الطلب وحجز المقعد");
+    } finally {
+      actionInFlightRef.current = false;
     }
   };
 
@@ -295,6 +295,8 @@ export default function VisitorRequestsTable({ onOpenMobileMenu }: VisitorReques
     notes?: string,
     sendMessage = false
   ) => {
+    if (actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     try {
       await updateVisitorRequestStatusApi(requestId, "rejected", reason, notes);
 
@@ -321,6 +323,8 @@ export default function VisitorRequestsTable({ onOpenMobileMenu }: VisitorReques
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : null;
       alert(message || "تعذر رفض الطلب");
+    } finally {
+      actionInFlightRef.current = false;
     }
   };
 

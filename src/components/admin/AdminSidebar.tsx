@@ -50,7 +50,7 @@ export default function AdminSidebar({
       method: "POST",
       headers: { "X-Auth-Scope": "admin" },
       credentials: "same-origin",
-    }).catch(() => {});
+    }).catch(() => { });
     await clearAdminAuthSession();
     router.replace("/login");
   };
@@ -167,17 +167,15 @@ export default function AdminSidebar({
       )}
 
       <aside
-        className={`fixed top-0 bottom-0 z-50 flex flex-col justify-between w-72 max-w-[85vw] xl:w-72 bg-white border-slate-200/90 transition-all duration-300 ease-in-out ${
-          isRTL
+        className={`fixed top-0 bottom-0 z-50 flex flex-col justify-between w-72 max-w-[85vw] xl:w-72 bg-white border-slate-200/90 transition-all duration-300 ease-in-out ${isRTL
             ? "right-0 border-l shadow-[-4px_0_24px_rgba(0,0,0,0.06)]"
             : "left-0 border-r shadow-[4px_0_24px_rgba(0,0,0,0.06)]"
-        } ${
-          isOpen
+          } ${isOpen
             ? "translate-x-0 visible opacity-100 shadow-2xl"
             : isRTL
-            ? "translate-x-full max-lg:hidden max-lg:invisible max-lg:pointer-events-none max-lg:opacity-0 lg:visible lg:pointer-events-auto lg:opacity-100 lg:translate-x-0"
-            : "-translate-x-full max-lg:hidden max-lg:invisible max-lg:pointer-events-none max-lg:opacity-0 lg:visible lg:pointer-events-auto lg:opacity-100 lg:translate-x-0"
-        }`}
+              ? "translate-x-full max-lg:hidden max-lg:invisible max-lg:pointer-events-none max-lg:opacity-0 lg:visible lg:pointer-events-auto lg:opacity-100 lg:translate-x-0"
+              : "-translate-x-full max-lg:hidden max-lg:invisible max-lg:pointer-events-none max-lg:opacity-0 lg:visible lg:pointer-events-auto lg:opacity-100 lg:translate-x-0"
+          }`}
       >
         <div className="flex flex-col flex-1 overflow-y-auto p-5 sm:p-6">
           {/* Logo & Mobile Close */}
@@ -188,9 +186,9 @@ export default function AdminSidebar({
                   src="/images/logo.png"
                   alt="EduHub Logo"
                   fill
+                  sizes="144px"
                   className="object-contain object-start transition-transform group-hover:scale-102"
                   priority
-                  unoptimized
                 />
               </div>
             </Link>
@@ -226,28 +224,25 @@ export default function AdminSidebar({
                     if (onTabChange) onTabChange(item.id);
                     if (onClose) onClose();
                   }}
-                  className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-                    isActive
+                  className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${isActive
                       ? "bg-[#0c2340] text-white shadow-md shadow-slate-900/15"
                       : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center gap-3">
                     <Icon
-                      className={`w-4 h-4 shrink-0 ${
-                        isActive ? "text-emerald-400" : "text-slate-500"
-                      }`}
+                      className={`w-4 h-4 shrink-0 ${isActive ? "text-emerald-400" : "text-slate-500"
+                        }`}
                     />
                     <span>{item.label}</span>
                   </div>
 
                   {item.badge && (
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                        isActive
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${isActive
                           ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
                           : item.badge.bg
-                      }`}
+                        }`}
                     >
                       {item.badge.text}
                     </span>
@@ -265,22 +260,20 @@ export default function AdminSidebar({
             <button
               type="button"
               onClick={() => setLocale("ar")}
-              className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all text-center cursor-pointer ${
-                locale === "ar"
+              className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all text-center cursor-pointer ${locale === "ar"
                   ? "bg-white text-emerald-800 shadow-2xs"
                   : "text-slate-500 hover:text-slate-900"
-              }`}
+                }`}
             >
               العربية
             </button>
             <button
               type="button"
               onClick={() => setLocale("en")}
-              className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all text-center cursor-pointer ${
-                locale === "en"
+              className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all text-center cursor-pointer ${locale === "en"
                   ? "bg-white text-emerald-800 shadow-2xs"
                   : "text-slate-500 hover:text-slate-900"
-              }`}
+                }`}
             >
               English
             </button>

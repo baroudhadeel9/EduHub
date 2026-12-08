@@ -1,35 +1,37 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
+import dynamic from "next/dynamic";
 import TopAnnouncementBar from "@/components/TopAnnouncementBar";
 import Navbar from "@/components/Navbar";
 import HeroSection from "@/components/HeroSection";
-import OperationsDashboard from "@/components/OperationsDashboard";
-import PillarsSection from "@/components/PillarsSection";
-import TransparencyWall from "@/components/TransparencyWall";
-import BookingSection from "@/components/BookingSection";
-import EventsSection from "@/components/EventsSection";
-import StoriesSection from "@/components/StoriesSection";
-import FaqSection from "@/components/FaqSection";
-import CtaBanner from "@/components/CtaBanner";
-import Footer from "@/components/Footer";
-import DonationModal from "@/components/DonationModal";
+
+const OperationsDashboard = dynamic(() => import("@/components/OperationsDashboard"));
+const PillarsSection = dynamic(() => import("@/components/PillarsSection"));
+const TransparencyWall = dynamic(() => import("@/components/TransparencyWall"));
+const BookingSection = dynamic(() => import("@/components/BookingSection"));
+const EventsSection = dynamic(() => import("@/components/EventsSection"));
+const StoriesSection = dynamic(() => import("@/components/StoriesSection"));
+const FaqSection = dynamic(() => import("@/components/FaqSection"));
+const CtaBanner = dynamic(() => import("@/components/CtaBanner"));
+const Footer = dynamic(() => import("@/components/Footer"));
+const DonationModal = dynamic(() => import("@/components/DonationModal"), { ssr: false });
 
 export default function HomePageClient() {
   const [isDonationOpen, setIsDonationOpen] = useState(false);
   const [donationAmount, setDonationAmount] = useState<number | undefined>(undefined);
 
-  const handleOpenDonation = (amount?: number) => {
+  const handleOpenDonation = useCallback((amount?: number) => {
     setDonationAmount(amount);
     setIsDonationOpen(true);
-  };
+  }, []);
 
-  const handleScrollToBooking = () => {
+  const handleScrollToBooking = useCallback(() => {
     const el = document.getElementById("booking-section");
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-  };
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col bg-brand-bg text-slate-800 selection:bg-emerald-500 selection:text-white">
@@ -81,12 +83,14 @@ export default function HomePageClient() {
       {/* 10. Comprehensive Accessible Footer */}
       <Footer onOpenDonation={handleOpenDonation} />
 
-      {/* High-Converting Interactive Donation Modal */}
-      <DonationModal
-        isOpen={isDonationOpen}
-        onClose={() => setIsDonationOpen(false)}
-        initialAmount={donationAmount}
-      />
+      {/* High-Converting Interactive Donation Modal (Lazy loaded only when opened) */}
+      {isDonationOpen && (
+        <DonationModal
+          isOpen={isDonationOpen}
+          onClose={() => setIsDonationOpen(false)}
+          initialAmount={donationAmount}
+        />
+      )}
     </div>
   );
 }

@@ -40,18 +40,8 @@ export interface MemberBookingFormProps {
   bp?: Record<string, string>;
 }
 
-export const formatHour12 = (timeStr?: string): string => {
-  if (!timeStr) return "";
-  const clean = String(timeStr).trim().replace(/[A-Za-z]/g, "");
-  const parts = clean.split(":");
-  let hour = parseInt(parts[0], 10);
-  if (isNaN(hour)) return timeStr;
-  const minute = parts[1] && parts[1].length >= 2 ? parts[1].slice(0, 2) : "00";
-  const period = hour >= 12 ? "م" : "ص";
-  if (hour > 12) hour -= 12;
-  if (hour === 0) hour = 12;
-  return minute === "00" ? `${hour} ${period}` : `${hour}:${minute} ${period}`;
-};
+import { formatHour12 } from "@/utils/dateTime";
+export { formatHour12 };
 
 export const getFormattedRoomName = (nameAr: string, roomKey?: string) => {
   if (roomKey === "female_hall" || nameAr?.includes("إناث") || nameAr?.includes("صبايا")) {

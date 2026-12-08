@@ -98,16 +98,38 @@ export default function HeroOpeningVideo({
     const video = videoRef.current;
     if (!video) return;
 
-    // Autoplay muted on mount (compliant with browser autoplay policies)
+    let cancelled = false;
     video.muted = true;
-    const playPromise = video.play();
-    if (playPromise !== undefined) {
-      playPromise
-        .then(() => setIsPlaying(true))
-        .catch(() => {
-          setIsPlaying(false);
-        });
-    }
+
+    const startPlayback = () => {
+      if (cancelled) return;
+      video.preload = "metadata";
+      const playPromise = video.play();
+      if (playPromise !== undefined) {
+        playPromise
+          .then(() => {
+            if (!cancelled) setIsPlaying(true);
+          })
+          .catch(() => {
+            if (!cancelled) setIsPlaying(false);
+          });
+      }
+    };
+
+    // Defer initial 5.7MB video streaming slightly so LCP poster & critical UI paint first
+    const timer = window.setTimeout(() => {
+      if ("requestIdleCallback" in window) {
+        (window as unknown as { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => void })
+          .requestIdleCallback(startPlayback, { timeout: 1200 });
+      } else {
+        startPlayback();
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, []);
 
   const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
@@ -136,7 +158,7 @@ export default function HeroOpeningVideo({
             playsInline
             loop
             muted={isMuted}
-            preload="metadata"
+            preload="none"
             onClick={togglePlay}
             onTimeUpdate={handleTimeUpdate}
             onLoadedMetadata={handleLoadedMetadata}

@@ -63,8 +63,8 @@ export default function Footer({ onOpenDonation }: FooterProps) {
                 src="/images/logo-footer.png"
                 alt="إديو هب غزة | EduHub Gaza"
                 fill
+                sizes="(max-width: 640px) 144px, 160px"
                 className="object-contain object-start"
-                unoptimized
               />
             </div>
 

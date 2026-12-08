@@ -12,6 +12,7 @@ import {
   LogIn,
 } from "lucide-react";
 import { submitVisitorRequestApi } from "@/services/applications";
+import { getGazaTodayDateString } from "@/utils/dateTime";
 
 export default function VisitorPassTab() {
   const { t, locale } = useLanguage();
@@ -70,7 +71,7 @@ export default function VisitorPassTab() {
     let isMounted = true;
     Promise.resolve().then(() => {
       if (!isMounted) return;
-      const today = new Date().toISOString().split("T")[0];
+      const today = getGazaTodayDateString();
       setTodayStr(today);
       setVisDate(today);
     });
@@ -83,7 +84,7 @@ export default function VisitorPassTab() {
     e.preventDefault();
     setSubmitError(null);
 
-    const currentToday = new Date().toISOString().split("T")[0];
+    const currentToday = getGazaTodayDateString();
     if (visDate < currentToday) {
       setSubmitError(
         isRTL

@@ -11,10 +11,11 @@ export default function StoriesSection() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
-  // Auto-play timer (cycles every 7 seconds, pauses on hover)
+  // Auto-play timer (cycles every 7 seconds, pauses on hover or hidden tab)
   useEffect(() => {
     if (isPaused || items.length <= 1) return;
     const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       setActiveIndex((prev) => (prev + 1) % items.length);
     }, 7000);
     return () => clearInterval(interval);

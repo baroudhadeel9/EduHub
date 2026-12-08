@@ -1,11 +1,16 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useLanguage } from "@/context/LanguageContext";
 import { getPublicEventsApi, EventItem } from "@/services/events";
-import EventRegistrationModal from "@/components/events/EventRegistrationModal";
 import { sanitizeExternalUrl } from "@/utils/url";
+
+const EventRegistrationModal = dynamic(
+  () => import("@/components/events/EventRegistrationModal"),
+  { ssr: false }
+);
 import {
   Calendar,
   ChevronLeft,
@@ -691,12 +696,14 @@ export default function EventsSection() {
 
       </div>
 
-      {/* Workshop Registration Modal */}
-      <EventRegistrationModal
-        isOpen={!!selectedEventForReg}
-        onClose={() => setSelectedEventForReg(null)}
-        event={selectedEventForReg}
-      />
+      {/* Workshop Registration Modal (Lazy loaded only when opened) */}
+      {selectedEventForReg && (
+        <EventRegistrationModal
+          isOpen={true}
+          onClose={() => setSelectedEventForReg(null)}
+          event={selectedEventForReg}
+        />
+      )}
     </section>
   );
 }
