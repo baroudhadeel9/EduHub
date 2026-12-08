@@ -277,11 +277,17 @@ export default function AdminAttendancePage() {
   // Fast Check-In Modal submit handler
   const handleNewCheckIn = async (newRecord: AttendanceRecord) => {
     try {
+      const checkInTime =
+        newRecord.arrivalTime && /^\d{2}:\d{2}$/.test(newRecord.arrivalTime)
+          ? newRecord.arrivalTime
+          : undefined;
       await createManualAttendanceApi({
+        userId: newRecord.userId,
         name: newRecord.name,
         type: newRecord.type,
         subText: newRecord.subText,
         bookingTime: newRecord.bookingTime,
+        checkInTime,
         date: selectedDate,
       });
       await loadAttendance(selectedDate);

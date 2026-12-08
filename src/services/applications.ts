@@ -1744,10 +1744,12 @@ export async function checkOutAttendanceApi(id: string | number) {
 }
 
 export async function createManualAttendanceApi(data: {
+  userId?: number | string;
   name: string;
   type: "student" | "freelancer" | "visitor";
   subText?: string;
   bookingTime?: string;
+  checkInTime?: string;
   date?: string;
 }) {
   const response = await fetch(`${API_BASE_URL}/admin/attendance`, {
@@ -1756,10 +1758,12 @@ export async function createManualAttendanceApi(data: {
       "Content-Type": "application/json",
     }),
     body: JSON.stringify({
+      user_id: data.userId ?? null,
       name: data.name,
       type: data.type,
       sub_text: data.subText,
       booking_time: data.bookingTime,
+      check_in_time: data.checkInTime,
       date: data.date,
     }),
   });
