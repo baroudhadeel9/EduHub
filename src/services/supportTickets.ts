@@ -4,11 +4,11 @@ const API_BASE_URL =
   typeof window !== "undefined"
     ? "/api/proxy"
     : process.env.BACKEND_API_URL ||
-      process.env.NEXT_PUBLIC_API_BASE_URL ||
-      (process.env.NODE_ENV === "development" ||
+    process.env.NEXT_PUBLIC_API_BASE_URL ||
+    (process.env.NODE_ENV === "development" ||
       process.env.DISABLE_CLOUD_FALLBACK === "true"
-        ? "http://127.0.0.1:8000/api"
-        : "https://eduhub-api-uz1z.onrender.com/api");
+      ? "http://127.0.0.1:8000/api"
+      : "https://eduhub-api-uz1z.onrender.com/api");
 
 export type SupportTicketCategory =
   | "power_charging"
@@ -85,15 +85,20 @@ export async function getMemberSupportTicketsApi(): Promise<{
 }> {
   try {
     const session = getMemberAuthSession();
-    const token = session?.token;
-    if (!token) return { success: false, data: [] };
+    if (!session) return { success: false, data: [] };
+
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      "X-Auth-Scope": "member",
+    };
+    if (session.token) {
+      headers.Authorization = `Bearer ${session.token}`;
+    }
 
     const res = await fetch(`${API_BASE_URL}/member/support-tickets`, {
       method: "GET",
-      headers: {
-        Accept: "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+      headers,
+      credentials: "same-origin",
       cache: "no-store",
     });
 
@@ -118,18 +123,23 @@ export async function createMemberSupportTicketApi(
 ): Promise<{ success: boolean; data?: SupportTicketItem; message?: string }> {
   try {
     const session = getMemberAuthSession();
-    const token = session?.token;
-    if (!token) {
+    if (!session) {
       return { success: false, message: "يرجى تسجيل الدخول أولاً لتقديم طلب دعم." };
+    }
+
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      "X-Auth-Scope": "member",
+    };
+    if (session.token) {
+      headers.Authorization = `Bearer ${session.token}`;
     }
 
     const res = await fetch(`${API_BASE_URL}/member/support-tickets`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+      headers,
+      credentials: "same-origin",
       body: JSON.stringify(payload),
     });
 

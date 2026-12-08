@@ -154,8 +154,10 @@ export async function getRoomsOverviewApi(
   }
 
   const headers: Record<string, string> = token
-    ? { Accept: "application/json", Authorization: `Bearer ${token}` }
-    : getAdminHeaders();
+    ? { Accept: "application/json", "X-Auth-Scope": "member", Authorization: `Bearer ${token}` }
+    : typeof window !== "undefined" && window.location.pathname.startsWith("/admin")
+      ? getAdminHeaders()
+      : { Accept: "application/json", "X-Auth-Scope": "member" };
 
   const url = `${API_BASE_URL}/rooms/overview?${params.toString()}`;
 

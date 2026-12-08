@@ -179,10 +179,9 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
       setTodayStr(today);
       setBookingDate(today);
 
-      // ── Restore active member session on page refresh (F5) ──
+      // ── Restore active member session on page refresh (F5) via HttpOnly cookie + metadata ──
       const session = getMemberAuthSession();
-      if (session && session.token && session.member) {
-        setAuthToken(session.token);
+      if (session && session.member) {
         setMemberData(session.member);
         setIsLoggedIn(true);
 
@@ -195,7 +194,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
         }
 
         const handleAuthExpired = () => {
-          clearMemberAuthSession();
+          void clearMemberAuthSession();
           setIsLoggedIn(false);
           setAuthToken("");
           setMemberData(null);
@@ -207,8 +206,8 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
           );
         };
 
-        // Silently sync latest bookings with full attendance from backend
-        getMemberBookingsApi(session.token)
+        // Silently sync latest bookings with full attendance from backend via HttpOnly cookie
+        getMemberBookingsApi()
           .then((freshBookings) => {
             if (!isMounted || !Array.isArray(freshBookings) || freshBookings.length === 0) return;
             setBookings(
@@ -225,7 +224,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
           });
 
         // Silently sync latest quota & hours from backend so used_hours is always 100% fresh!
-        getMemberQuotaApi(session.token)
+        getMemberQuotaApi()
           .then((quotaRes) => {
             if (!isMounted || !quotaRes || !quotaRes.quota) return;
             const q = quotaRes.quota;
@@ -242,7 +241,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
                 renewalDay: q.renewal_day ?? prev.renewalDay,
                 daysUntilRenewal: q.days_until_renewal ?? prev.daysUntilRenewal,
               };
-              setMemberAuthSession({ token: session.token, member: updated });
+              void setMemberAuthSession({ member: updated });
               return updated;
             });
           })
@@ -267,7 +266,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
     setLoadingSeats(true);
     setBookingError(null);
 
-    getRoomsOverviewApi(bookingDate, undefined, memberData?.gender, authToken, bookingStartTime, bookingEndTime)
+    getRoomsOverviewApi(bookingDate, undefined, memberData?.gender, undefined, bookingStartTime, bookingEndTime)
       .then((res) => {
         if (isCancelled) return;
 
@@ -311,7 +310,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
         if (isCancelled) return;
         const msg = err instanceof Error ? err.message : "";
         if (msg.toLowerCase().includes("unauthenticated") || msg.includes("401")) {
-          clearMemberAuthSession();
+          void clearMemberAuthSession();
           setIsLoggedIn(false);
           setAuthToken("");
           setMemberData(null);
@@ -354,7 +353,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
       // ── Single Unified Login: If authenticated user is Admin, redirect to /admin ──
       const userRole = res.user?.role || (res.member as unknown as { role?: string })?.role;
       if (userRole === "admin") {
-        setAdminAuthSession({
+        await setAdminAuthSession({
           token: res.token,
           admin: {
             id: Number(res.user?.id || res.member?.id || 1),
@@ -367,15 +366,14 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
         return;
       }
 
-      setAuthToken(res.token);
+      // Persist member session (HttpOnly cookie + profile metadata) before subsequent API calls
+      await setMemberAuthSession({ token: res.token, member: res.member });
+      setAuthToken("");
       setMemberData(res.member);
       setIsLoggedIn(true);
 
-      // Persist member session so refresh keeps the user logged in
-      setMemberAuthSession({ token: res.token, member: res.member });
-
       // Silently sync latest live quota from backend immediately upon login
-      getMemberQuotaApi(res.token)
+      getMemberQuotaApi()
         .then((quotaRes) => {
           if (!quotaRes?.quota) return;
           const q = quotaRes.quota;
@@ -392,7 +390,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
               renewalDay: q.renewal_day ?? prev.renewalDay,
               daysUntilRenewal: q.days_until_renewal ?? prev.daysUntilRenewal,
             };
-            setMemberAuthSession({ token: res.token, member: updated });
+            void setMemberAuthSession({ member: updated });
             return updated;
           });
         })
@@ -421,7 +419,12 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
   };
 
   const handleLogout = () => {
-    clearMemberAuthSession();
+    void fetch("/api/proxy/auth/logout", {
+      method: "POST",
+      headers: { "X-Auth-Scope": "member" },
+      credentials: "same-origin",
+    }).catch(() => {});
+    void clearMemberAuthSession();
     setIsLoggedIn(false);
     setAuthToken("");
     setMemberData(null);
@@ -448,13 +451,13 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
 
     setBookingLoading(true);
     try {
-      if (authToken) {
+      if (isLoggedIn) {
         const durationHours = Math.max(
           1,
           parseInt(bookingEndTime.split(":")[0]) - parseInt(bookingStartTime.split(":")[0])
         );
 
-        const res = await createMemberBookingApi(authToken, {
+        const res = await createMemberBookingApi(undefined, {
           date: bookingDate,
           startTime: bookingStartTime,
           endTime: bookingEndTime,
@@ -496,7 +499,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
         setBookings((prev) => [newBooking, ...prev]);
 
         // Refresh rooms overview so the seat map immediately shows updated availability
-        getRoomsOverviewApi(bookingDate, undefined, memberData?.gender, authToken, bookingStartTime, bookingEndTime)
+        getRoomsOverviewApi(bookingDate, undefined, memberData?.gender, undefined, bookingStartTime, bookingEndTime)
           .then((overviewRes) => {
             if (overviewRes && overviewRes.rooms) {
               setAvailableRooms(overviewRes.rooms);
@@ -517,26 +520,24 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
         setSelectedSeat(null);
         setBookingNotes("");
 
-        if (authToken) {
-          getMemberQuotaApi(authToken)
-            .then((quotaRes) => {
-              if (quotaRes?.quota) {
-                const q = quotaRes.quota;
-                setMemberData((prev) => {
-                  if (!prev) return prev;
-                  const updated: MemberData = {
-                    ...prev,
-                    hoursUsed: q.used_hours ?? prev.hoursUsed,
-                    monthlyLimit: q.allocated_hours ?? prev.monthlyLimit,
-                    hoursRemaining: q.remaining_hours ?? Math.max(0, (q.allocated_hours ?? prev.monthlyLimit) - (q.used_hours ?? 0)),
-                  };
-                  setMemberAuthSession({ token: authToken, member: updated });
-                  return updated;
-                });
-              }
-            })
-            .catch(() => {});
-        }
+        getMemberQuotaApi()
+          .then((quotaRes) => {
+            if (quotaRes?.quota) {
+              const q = quotaRes.quota;
+              setMemberData((prev) => {
+                if (!prev) return prev;
+                const updated: MemberData = {
+                  ...prev,
+                  hoursUsed: q.used_hours ?? prev.hoursUsed,
+                  monthlyLimit: q.allocated_hours ?? prev.monthlyLimit,
+                  hoursRemaining: q.remaining_hours ?? Math.max(0, (q.allocated_hours ?? prev.monthlyLimit) - (q.used_hours ?? 0)),
+                };
+                void setMemberAuthSession({ member: updated });
+                return updated;
+              });
+            }
+          })
+          .catch(() => {});
       } else {
         throw new Error(
           isRTL
@@ -555,11 +556,11 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
   // Cancel booking handler
   const handleCancelBooking = async (bookingId: string) => {
     try {
-      if (authToken) {
-        const res = await cancelMemberBookingApi(authToken, bookingId);
+      if (isLoggedIn) {
+        const res = await cancelMemberBookingApi(undefined, bookingId);
         if (res.member) {
           setMemberData(res.member);
-          setMemberAuthSession({ token: authToken, member: res.member });
+          void setMemberAuthSession({ member: res.member });
         } else if (memberData) {
           const updatedMember: MemberData = {
             ...memberData,
@@ -568,7 +569,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
             ),
           };
           setMemberData(updatedMember);
-          setMemberAuthSession({ token: authToken, member: updatedMember });
+          void setMemberAuthSession({ member: updatedMember });
         }
       }
       setBookings((prev) =>
@@ -679,11 +680,8 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
         isOpen={changePassOpen}
         onClose={() => setChangePassOpen(false)}
         authToken={authToken}
-        onTokenUpdated={(newToken) => {
-          setAuthToken(newToken);
-          if (memberData) {
-            setMemberAuthSession({ token: newToken, member: memberData });
-          }
+        onTokenUpdated={() => {
+          setAuthToken("");
         }}
       />
     </div>

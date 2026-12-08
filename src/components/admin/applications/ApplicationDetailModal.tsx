@@ -6,7 +6,6 @@ import { useLanguage } from "@/context/LanguageContext";
 import { MembershipApplication } from "./data";
 import {
   getAdminHeaders,
-  getAdminToken,
   normalizeMembershipApplication,
 } from "@/services/applications";
 import {
@@ -135,12 +134,11 @@ export default function ApplicationDetailModal({
       setChargerPhotoError("");
 
       try {
-        const token = getAdminToken();
-        const tokenQuery = token ? `?token=${encodeURIComponent(token)}` : "";
-        const targetUrl = `/api/proxy/admin/files/charger/${application.id}${tokenQuery}`;
+        const targetUrl = `/api/proxy/admin/files/charger/${application.id}`;
 
         const res = await fetch(targetUrl, {
           headers: getAdminHeaders({ Accept: "image/*,application/json,*/*" }),
+          credentials: "same-origin",
         });
 
         if (!res.ok) {
@@ -213,12 +211,11 @@ export default function ApplicationDetailModal({
         return;
       }
 
-      const token = getAdminToken();
-      const tokenQuery = token ? `?token=${encodeURIComponent(token)}` : "";
-      const targetUrl = `/api/proxy/admin/files/proof/${application.id}${tokenQuery}`;
+      const targetUrl = `/api/proxy/admin/files/proof/${application.id}`;
 
       const res = await fetch(targetUrl, {
         headers: getAdminHeaders({ Accept: "*/*,application/json" }),
+        credentials: "same-origin",
       });
 
       if (!res.ok) {

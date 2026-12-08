@@ -145,24 +145,59 @@ function buildAchievementBody(payload: CreateAchievementPayload): { body: BodyIn
 /**
  * Fetch authenticated member's personal achievements
  */
+function normalizeAchievementProxyUrl(url?: string | null): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/api/proxy/")) return trimmed;
+  if (trimmed.startsWith("/api/achievements/")) {
+    return `/api/proxy/${trimmed.slice("/api/".length)}`;
+  }
+  const match = trimmed.match(/^https?:\/\/[^/]+\/api\/(achievements\/.+)$/i);
+  if (match?.[1]) {
+    return `/api/proxy/${match[1]}`;
+  }
+  return trimmed;
+}
+
+function normalizeAchievementItem(item: MemberAchievementItem): MemberAchievementItem {
+  return {
+    ...item,
+    image_url: normalizeAchievementProxyUrl(item.image_url),
+    cover_image_url: normalizeAchievementProxyUrl(item.cover_image_url),
+    images: Array.isArray(item.images)
+      ? item.images.map((img) => ({
+          ...img,
+          url: normalizeAchievementProxyUrl(img.url) || img.url,
+        }))
+      : item.images,
+  };
+}
+
 export async function getMemberAchievementsApi(): Promise<MemberAchievementItem[]> {
   try {
     const session = getMemberAuthSession();
-    const token = session?.token;
-    if (!token) return [];
+    if (!session) return [];
+
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      "X-Auth-Scope": "member",
+    };
+    if (session.token) {
+      headers.Authorization = `Bearer ${session.token}`;
+    }
 
     const res = await fetch(`${API_BASE_URL}/member/achievements`, {
       method: "GET",
-      headers: {
-        Accept: "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+      headers,
+      credentials: "same-origin",
       cache: "no-store",
     });
 
     if (!res.ok) return [];
     const json = await res.json();
-    return json?.data || [];
+    const list = Array.isArray(json?.data) ? (json.data as MemberAchievementItem[]) : [];
+    return list.map(normalizeAchievementItem);
   } catch (err) {
     console.error("Failed to fetch member achievements:", err);
     return [];
@@ -177,8 +212,7 @@ export async function createMemberAchievementApi(
 ): Promise<{ success: boolean; data?: MemberAchievementItem; message?: string }> {
   try {
     const session = getMemberAuthSession();
-    const token = session?.token;
-    if (!token) {
+    if (!session) {
       return { success: false, message: "يرجى تسجيل الدخول أولاً لإضافة إنجاز." };
     }
 
@@ -195,14 +229,19 @@ export async function createMemberAchievementApi(
     }
 
     const { body, headers } = buildAchievementBody(payload);
+    const reqHeaders: Record<string, string> = {
+      Accept: "application/json",
+      "X-Auth-Scope": "member",
+      ...headers,
+    };
+    if (session.token) {
+      reqHeaders.Authorization = `Bearer ${session.token}`;
+    }
 
     const res = await fetch(`${API_BASE_URL}/member/achievements`, {
       method: "POST",
-      headers: {
-        Accept: "application/json",
-        Authorization: `Bearer ${token}`,
-        ...headers,
-      },
+      headers: reqHeaders,
+      credentials: "same-origin",
       body,
     });
 
@@ -216,7 +255,7 @@ export async function createMemberAchievementApi(
 
     return {
       success: true,
-      data: json?.data,
+      data: json?.data ? normalizeAchievementItem(json.data as MemberAchievementItem) : undefined,
       message: json?.message || "تم حفظ الإنجاز بنجاح!",
     };
   } catch (err) {
@@ -234,17 +273,22 @@ export async function createMemberAchievementApi(
 export async function deleteMemberAchievementApi(id: string): Promise<{ success: boolean; message?: string }> {
   try {
     const session = getMemberAuthSession();
-    const token = session?.token;
-    if (!token) {
+    if (!session) {
       return { success: false, message: "غير مصرح." };
+    }
+
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      "X-Auth-Scope": "member",
+    };
+    if (session.token) {
+      headers.Authorization = `Bearer ${session.token}`;
     }
 
     const res = await fetch(`${API_BASE_URL}/member/achievements/${id}`, {
       method: "DELETE",
-      headers: {
-        Accept: "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+      headers,
+      credentials: "same-origin",
     });
 
     const json = await res.json();
@@ -268,12 +312,14 @@ export async function getAdminMemberAchievementsApi(memberId: string | number): 
     const res = await fetch(`${API_BASE_URL}/admin/members/${memberId}/achievements`, {
       method: "GET",
       headers,
+      credentials: "same-origin",
       cache: "no-store",
     });
 
     if (!res.ok) return [];
     const json = await res.json();
-    return json?.data || [];
+    const list = Array.isArray(json?.data) ? (json.data as MemberAchievementItem[]) : [];
+    return list.map(normalizeAchievementItem);
   } catch (err) {
     console.error("Failed to fetch member achievements for admin:", err);
     return [];
@@ -306,6 +352,7 @@ export async function createAdminMemberAchievementApi(
     const res = await fetch(`${API_BASE_URL}/admin/members/${memberId}/achievements`, {
       method: "POST",
       headers: adminHeaders,
+      credentials: "same-origin",
       body,
     });
 
@@ -314,7 +361,11 @@ export async function createAdminMemberAchievementApi(
       return { success: false, message: json?.message || "تعذر حفظ الإنجاز." };
     }
 
-    return { success: true, data: json?.data, message: json?.message || "تم حفظ الإنجاز للعضو بنجاح!" };
+    return {
+      success: true,
+      data: json?.data ? normalizeAchievementItem(json.data as MemberAchievementItem) : undefined,
+      message: json?.message || "تم حفظ الإنجاز للعضو بنجاح!",
+    };
   } catch (err) {
     console.error("Failed to add achievement by admin:", err);
     return { success: false, message: "حدث خطأ في الاتصال بالسيرفر." };

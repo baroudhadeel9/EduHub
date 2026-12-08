@@ -1,6 +1,13 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useSyncExternalStore } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useSyncExternalStore,
+  useCallback,
+  useMemo,
+} from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Locale, Translation, translations, defaultLocale } from "../locales";
 
@@ -53,26 +60,29 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const storedLocale = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const locale: Locale = isArabicRoute ? "ar" : storedLocale;
 
-  const setLocale = (newLocale: Locale) => {
-    try {
-      localStorage.setItem("eduhub_user_locale", newLocale);
-    } catch {
-      // Ignore
-    }
-    listeners.forEach((listener) => listener());
+  const setLocale = useCallback(
+    (newLocale: Locale) => {
+      try {
+        localStorage.setItem("eduhub_user_locale", newLocale);
+      } catch {
+        // Ignore
+      }
+      listeners.forEach((listener) => listener());
 
-    if (isArabicRoute && newLocale === "en") {
-      const target = pathname.replace(/^\/ar/, "") || "/";
-      router.push(target);
-    }
-  };
+      if (isArabicRoute && newLocale === "en") {
+        const target = pathname.replace(/^\/ar/, "") || "/";
+        router.push(target);
+      }
+    },
+    [isArabicRoute, pathname, router]
+  );
 
-  const toggleLocale = () => {
+  const toggleLocale = useCallback(() => {
     const next = locale === "ar" ? "en" : "ar";
     setLocale(next);
-  };
+  }, [locale, setLocale]);
 
-  const dir = locale === "ar" ? "rtl" : "ltr";
+  const dir: "rtl" | "ltr" = locale === "ar" ? "rtl" : "ltr";
   const t = translations[locale];
 
   useEffect(() => {
@@ -80,8 +90,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.dir = dir;
   }, [locale, dir]);
 
+  const value = useMemo<LanguageContextType>(
+    () => ({ locale, dir, t, setLocale, toggleLocale }),
+    [locale, dir, t, setLocale, toggleLocale]
+  );
+
   return (
-    <LanguageContext.Provider value={{ locale, dir, t, setLocale, toggleLocale }}>
+    <LanguageContext.Provider value={value}>
       {children}
     </LanguageContext.Provider>
   );

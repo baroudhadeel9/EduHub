@@ -6,54 +6,130 @@ import { useLanguage } from "@/context/LanguageContext";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import OverviewHeader from "@/components/admin/overview/OverviewHeader";
 import QuickActionsBar from "@/components/admin/overview/QuickActionsBar";
-import OverviewTopCards from "@/components/admin/overview/OverviewTopCards";
-import TodayBookingsPanel from "@/components/admin/overview/TodayBookingsPanel";
+import OverviewTopCards, { OverviewTopCardsData } from "@/components/admin/overview/OverviewTopCards";
+import TodayBookingsPanel, { TodayBookingItem } from "@/components/admin/overview/TodayBookingsPanel";
+import { formatHour12 } from "@/utils/dateTime";
+import { AttendanceRecord } from "@/components/admin/types";
+import {
+  getAdminOverviewApi,
+  getAdminBookingsApi,
+  createManualAttendanceApi,
+} from "@/services/applications";
 
 const CheckInModal = dynamic(() => import("@/components/admin/CheckInModal"), { ssr: false });
 const AdminQuickBookingModal = dynamic(() => import("@/components/admin/overview/AdminQuickBookingModal"), { ssr: false });
-import { AttendanceRecord } from "@/components/admin/types";
-import { getAdminOverviewApi, createManualAttendanceApi } from "@/services/applications";
+
+function getGazaTodayString(): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Gaza",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().split("T")[0];
+  }
+}
 
 export default function AdminOverviewPage() {
   const { t, dir } = useLanguage();
   const isRTL = dir === "rtl";
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
   const o = t.admin?.overview;
 
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [isCheckInOpen, setIsCheckInOpen] = useState(false);
   const [isQuickBookingOpen, setIsQuickBookingOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const [counts, setCounts] = useState({
+  const [topCards, setTopCards] = useState<OverviewTopCardsData>({
     pendingApplications: 0,
     pendingVisitors: 0,
+    insideAttendees: 0,
   });
+  const [todayBookings, setTodayBookings] = useState<TodayBookingItem[]>([]);
 
   useEffect(() => {
-    async function fetchStats() {
+    let active = true;
+    async function loadDashboardData() {
       try {
-        const res = await getAdminOverviewApi();
-        if (res.topCards) {
-          setCounts({
-            pendingApplications: res.topCards.pendingApplications || 0,
-            pendingVisitors: res.topCards.pendingVisitors || 0,
+        const todayStr = getGazaTodayString();
+        const [overviewRes, bookingsRes] = await Promise.allSettled([
+          getAdminOverviewApi(refreshKey > 0),
+          getAdminBookingsApi(todayStr),
+        ]);
+        if (!active) return;
+
+        const overviewData = overviewRes.status === "fulfilled" ? overviewRes.value : null;
+        if (overviewData?.topCards) {
+          setTopCards({
+            pendingApplications: overviewData.topCards.pendingApplications || 0,
+            pendingVisitors: overviewData.topCards.pendingVisitors || 0,
+            insideAttendees: overviewData.topCards.insideAttendees || 0,
           });
         }
+
+        const rawBookings =
+          bookingsRes.status === "fulfilled" && Array.isArray(bookingsRes.value)
+            ? bookingsRes.value
+            : [];
+
+        if (rawBookings.length > 0) {
+          setTodayBookings(
+            rawBookings.map((b: Record<string, unknown>, idx: number) => {
+              const user = (b.user as Record<string, unknown>) || {};
+              const userName =
+                (user.name as string) || (b.userName as string) || (b.name as string) || "عضو مسجل";
+              const start = (b.start_time as string) || (b.startTime as string) || "";
+              const end = (b.end_time as string) || (b.endTime as string) || "";
+              const timeStr = start && end ? `${formatHour12(start)} – ${formatHour12(end)}` : "اليوم";
+              const memberType = (user.member_type as string) || (b.member_type as string);
+
+              const seatNum = (b.seat_number as number) || ((b.seat as Record<string, unknown>)?.seat_number as number);
+              const seatLabel = (b.seat_label as string) || ((b.seat as Record<string, unknown>)?.label as string);
+              const seatCode = (b.seat_code as string) || ((b.seat as Record<string, unknown>)?.code as string);
+              const deskDisplay =
+                seatLabel ||
+                (seatNum ? `مقعد ${seatNum}${seatCode ? ` (${seatCode})` : ""}` : `حجز #${b.id || idx + 1}`);
+
+              return {
+                id: (b.id as string | number) || idx + 1,
+                name: userName,
+                time: timeStr,
+                desk: deskDisplay,
+                type: memberType === "freelancer" ? "عمل حر" : "طالب",
+                reason: (b.notes as string) || "حجز مقعد دراسة/عمل",
+              };
+            })
+          );
+        } else if (overviewData?.todayBookings && overviewData.todayBookings.length > 0) {
+          setTodayBookings(overviewData.todayBookings);
+        } else {
+          setTodayBookings([]);
+        }
       } catch (err) {
-        console.warn("Could not load overview pending stats:", err);
+        console.warn("Could not load overview dashboard:", err);
       }
     }
-    fetchStats();
+
+    loadDashboardData();
+    return () => {
+      active = false;
+    };
   }, [refreshKey]);
 
   const handleFastCheckIn = async (record: AttendanceRecord) => {
     try {
+      const checkInTime =
+        record.arrivalTime && /^\d{2}:\d{2}$/.test(record.arrivalTime) ? record.arrivalTime : undefined;
       await createManualAttendanceApi({
+        userId: record.userId,
         name: record.name,
         type: record.type,
         subText: record.subText,
         bookingTime: record.bookingTime,
+        checkInTime,
       });
       setRefreshKey((k) => k + 1);
     } catch (err: unknown) {
@@ -81,7 +157,6 @@ export default function AdminOverviewPage() {
         }`}
       >
         <main className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 sm:space-y-8">
-          
           {/* Header */}
           <OverviewHeader
             onOpenMobileMenu={() => setMobileMenuOpen(true)}
@@ -93,16 +168,16 @@ export default function AdminOverviewPage() {
           <QuickActionsBar
             onOpenCheckIn={() => setIsCheckInOpen(true)}
             onOpenQuickBooking={() => setIsQuickBookingOpen(true)}
-            pendingApplications={counts.pendingApplications}
-            pendingVisitors={counts.pendingVisitors}
+            pendingApplications={topCards.pendingApplications}
+            pendingVisitors={topCards.pendingVisitors}
           />
 
           {/* Top 3 Statistic & Action Cards */}
-          <OverviewTopCards refreshKey={refreshKey} />
+          <OverviewTopCards preloadedTopCards={topCards} />
 
           {/* Live Today's Bookings from Database */}
           <div>
-            <TodayBookingsPanel refreshKey={refreshKey} />
+            <TodayBookingsPanel preloadedBookings={todayBookings} />
           </div>
 
           {/* Bottom System Footer */}
@@ -112,7 +187,6 @@ export default function AdminOverviewPage() {
                 ? "لوحة التحكم الإدارية لمركز غزة التعليمي (EduHub) © 2026. جميع الحقوق محفوظة."
                 : "EduHub Central Management System © 2026. All rights reserved.")}
           </footer>
-
         </main>
       </div>
 

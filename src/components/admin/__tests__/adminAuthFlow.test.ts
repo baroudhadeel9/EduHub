@@ -271,3 +271,27 @@ test("login path bypass and safe redirect target prevent self-redirect and open-
   assert.equal(resolveSafeAdminRedirectTarget("/admin/members?page=2"), "/admin/members?page=2");
   assert.equal(buildAdminLoginRedirectUrl("/admin/login"), "/admin/login?redirect=%2Fadmin%2Foverview");
 });
+
+test("HttpOnly cookie session without localStorage token authorizes via X-Auth-Scope admin", async () => {
+  const cookieOnlySession: AdminStoredSession = {
+    authenticated: true,
+    admin: { role: "admin" },
+  };
+
+  const guardResult = await verifyAdminGuardSession({
+    pathname: "/admin/overview",
+    getSession: () => cookieOnlySession,
+    clearSession: () => {},
+    fetchFn: async (_url, init) => {
+      assert.equal(init?.headers?.["X-Auth-Scope"], "admin");
+      assert.equal(init?.headers?.Authorization, undefined);
+      return { ok: true, json: async () => ({ user: { role: "admin" } }) };
+    },
+  });
+
+  assert.deepEqual(guardResult, {
+    status: "authorized",
+    shouldRender: true,
+    redirectTo: null,
+  });
+});

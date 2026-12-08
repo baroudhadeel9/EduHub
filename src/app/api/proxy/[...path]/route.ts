@@ -56,15 +56,46 @@ async function handleProxy(
   const forwardHeaders = new Headers();
 
   const auth = req.headers.get("authorization");
+  const authScope = req.headers.get("x-auth-scope");
+  const referer = req.headers.get("referer") || "";
   const adminCookieToken = req.cookies.get("eduhub_admin_token")?.value;
   const memberCookieToken = req.cookies.get("eduhub_member_token")?.value;
 
-  if (auth) {
+  const isExplicitRealBearer =
+    Boolean(auth) &&
+    auth !== "Bearer " &&
+    auth !== "Bearer null" &&
+    auth !== "Bearer undefined" &&
+    auth !== "Bearer admin-session-active";
+
+  if (isExplicitRealBearer && auth) {
     forwardHeaders.set("Authorization", auth);
-  } else if (adminCookieToken) {
-    forwardHeaders.set("Authorization", `Bearer ${adminCookieToken}`);
-  } else if (memberCookieToken) {
-    forwardHeaders.set("Authorization", `Bearer ${memberCookieToken}`);
+  } else if (authScope === "admin" || pathStr.startsWith("admin")) {
+    if (adminCookieToken) {
+      forwardHeaders.set("Authorization", `Bearer ${adminCookieToken}`);
+    }
+  } else if (
+    authScope === "member" ||
+    pathStr.startsWith("member") ||
+    pathStr.startsWith("bookings")
+  ) {
+    const tokenToUse = memberCookieToken || adminCookieToken;
+    if (tokenToUse) {
+      forwardHeaders.set("Authorization", `Bearer ${tokenToUse}`);
+    }
+  } else if (pathStr.startsWith("achievements") || pathStr === "auth/me" || pathStr === "auth/logout") {
+    const preferAdmin = referer.includes("/admin");
+    const tokenToUse = preferAdmin
+      ? adminCookieToken || memberCookieToken
+      : memberCookieToken || adminCookieToken;
+    if (tokenToUse) {
+      forwardHeaders.set("Authorization", `Bearer ${tokenToUse}`);
+    }
+  } else if (adminCookieToken || memberCookieToken) {
+    const tokenToUse = adminCookieToken || memberCookieToken;
+    if (tokenToUse) {
+      forwardHeaders.set("Authorization", `Bearer ${tokenToUse}`);
+    }
   }
 
   const accept = req.headers.get("accept") || "*/*";
@@ -162,7 +193,15 @@ async function handleProxy(
     }
     resHeaders.set("Content-Length", String(resData.byteLength));
 
-    resHeaders.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    if (
+      upstreamRes.ok &&
+      pathStr.startsWith("achievements/") &&
+      upContentType?.startsWith("image/")
+    ) {
+      resHeaders.set("Cache-Control", "private, max-age=3600");
+    } else {
+      resHeaders.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    }
 
     return new NextResponse(resData, {
       status: upstreamRes.status,

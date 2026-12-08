@@ -1,5 +1,3 @@
-import { getAdminAuthSession } from "./applications";
-
 export interface EventCustomQuestion {
   id: string;
   label: string;
@@ -105,17 +103,11 @@ export interface EventStats {
 const API_BASE_URL = "/api/proxy";
 
 function getAdminHeaders(extraHeaders: Record<string, string> = {}): Record<string, string> {
-  const headers: Record<string, string> = {
+  return {
     Accept: "application/json",
+    "X-Auth-Scope": "admin",
     ...extraHeaders,
   };
-
-  const session = getAdminAuthSession();
-  if (session?.token) {
-    headers["Authorization"] = `Bearer ${session.token}`;
-  }
-
-  return headers;
 }
 
 /**

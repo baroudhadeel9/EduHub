@@ -20,35 +20,66 @@ const API_BASE_URL =
 const ADMIN_STORAGE_KEY = "eduhub_admin_auth";
 export const ADMIN_COOKIE_NAME = "eduhub_admin_token";
 
-export function getAdminAuthSession(): { token: string; admin: unknown } | null {
+export function getAdminAuthSession(): { token?: string; authenticated: boolean; admin: unknown } | null {
   if (typeof window === "undefined") return null;
   const raw = localStorage.getItem(ADMIN_STORAGE_KEY);
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || !parsed.token || typeof parsed.token !== "string" || !parsed.token.trim()) {
+    const parsed = JSON.parse(raw) as { token?: unknown; authenticated?: unknown; admin?: unknown } | null;
+    if (!parsed || typeof parsed !== "object" || !parsed.admin) {
       return null;
     }
-    return parsed;
+    const legacyToken = typeof parsed.token === "string" && parsed.token.trim() ? parsed.token.trim() : null;
+    if (legacyToken) {
+      // One-time seamless migration away from legacy localStorage tokens into HttpOnly cookie
+      localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify({ authenticated: true, admin: parsed.admin }));
+      void persistHttpOnlyCookie("admin", legacyToken);
+    }
+    if (!parsed.authenticated && !legacyToken) {
+      return null;
+    }
+    return { authenticated: true, admin: parsed.admin };
   } catch {
     return null;
   }
 }
 
+async function persistHttpOnlyCookie(role: "admin" | "member", token: string): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    await fetch("/api/auth/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ role, token }),
+    });
+  } catch {
+    // Non-fatal network warning handled gracefully by auth checks
+  }
+}
+
+async function clearHttpOnlyCookie(role: "admin" | "member"): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    await fetch(`/api/auth/session?role=${role}`, {
+      method: "DELETE",
+      credentials: "same-origin",
+    });
+  } catch {
+    // Best-effort cookie clearing
+  }
+}
+
 export function getAdminHeaders(extraHeaders: Record<string, string> = {}): Record<string, string> {
-  const headers: Record<string, string> = {
+  return {
     Accept: "application/json",
+    "X-Auth-Scope": "admin",
     ...extraHeaders,
   };
-  const session = getAdminAuthSession();
-  if (session?.token) {
-    headers["Authorization"] = `Bearer ${session.token}`;
-  }
-  return headers;
 }
 
 export function getAdminToken(): string | null {
-  return getAdminAuthSession()?.token || null;
+  return null;
 }
 
 export async function safeJsonParse<T = unknown>(response: Response): Promise<T | null> {
@@ -676,14 +707,16 @@ function notifyMemberSessionChanged() {
   }
 }
 
-export function setMemberAuthSession(data: { token: string; member: MemberData }) {
+export async function setMemberAuthSession(data: { token?: string; member: MemberData }): Promise<void> {
   if (typeof window !== "undefined") {
     try {
-      localStorage.setItem(MEMBER_STORAGE_KEY, JSON.stringify(data));
-      const secureFlag = window.location.protocol === "https:" ? "; Secure" : "";
-      document.cookie = `${MEMBER_COOKIE_NAME}=${encodeURIComponent(
-        data.token
-      )}; path=/; max-age=604800; SameSite=Lax${secureFlag}`;
+      localStorage.setItem(
+        MEMBER_STORAGE_KEY,
+        JSON.stringify({ authenticated: true, member: data.member })
+      );
+      if (typeof data.token === "string" && data.token.trim()) {
+        await persistHttpOnlyCookie("member", data.token.trim());
+      }
       notifyMemberSessionChanged();
     } catch (e) {
       console.warn("Failed to save member auth session:", e);
@@ -691,12 +724,24 @@ export function setMemberAuthSession(data: { token: string; member: MemberData }
   }
 }
 
-export function getMemberAuthSession(): { token: string; member: MemberData } | null {
+export function getMemberAuthSession(): { token?: string; authenticated: boolean; member: MemberData } | null {
   if (typeof window !== "undefined") {
     try {
       const raw = localStorage.getItem(MEMBER_STORAGE_KEY);
       if (raw) {
-        return JSON.parse(raw);
+        const parsed = JSON.parse(raw) as { token?: unknown; authenticated?: unknown; member?: MemberData } | null;
+        if (!parsed || typeof parsed !== "object" || !parsed.member) {
+          return null;
+        }
+        const legacyToken = typeof parsed.token === "string" && parsed.token.trim() ? parsed.token.trim() : null;
+        if (legacyToken) {
+          localStorage.setItem(
+            MEMBER_STORAGE_KEY,
+            JSON.stringify({ authenticated: true, member: parsed.member })
+          );
+          void persistHttpOnlyCookie("member", legacyToken);
+        }
+        return { authenticated: true, member: parsed.member };
       }
     } catch (e) {
       console.warn("Failed to parse member auth session:", e);
@@ -705,13 +750,12 @@ export function getMemberAuthSession(): { token: string; member: MemberData } | 
   return null;
 }
 
-export function clearMemberAuthSession() {
+export async function clearMemberAuthSession(): Promise<void> {
   if (typeof window !== "undefined") {
     try {
       localStorage.removeItem(MEMBER_STORAGE_KEY);
-      const secureFlag = window.location.protocol === "https:" ? "; Secure" : "";
-      document.cookie = `${MEMBER_COOKIE_NAME}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; SameSite=Lax${secureFlag}`;
       notifyMemberSessionChanged();
+      await clearHttpOnlyCookie("member");
     } catch (e) {
       console.warn("Failed to clear member auth session:", e);
     }
@@ -721,13 +765,18 @@ export function clearMemberAuthSession() {
 /**
  * Fetch member bookings fresh from backend
  */
-export async function getMemberBookingsApi(token: string) {
+export async function getMemberBookingsApi(token?: string) {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "X-Auth-Scope": "member",
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
   const response = await fetch(`${API_BASE_URL}/member/bookings`, {
     method: "GET",
-    headers: {
-      Accept: "application/json",
-      Authorization: `Bearer ${token}`,
-    },
+    headers,
+    credentials: "same-origin",
     cache: "no-store",
   });
 
@@ -741,13 +790,18 @@ export async function getMemberBookingsApi(token: string) {
 /**
  * Fetch member quota fresh from backend (hours used, remaining, renewal date)
  */
-export async function getMemberQuotaApi(token: string) {
+export async function getMemberQuotaApi(token?: string) {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "X-Auth-Scope": "member",
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
   const response = await fetch(`${API_BASE_URL}/member/quota`, {
     method: "GET",
-    headers: {
-      Accept: "application/json",
-      Authorization: `Bearer ${token}`,
-    },
+    headers,
+    credentials: "same-origin",
     cache: "no-store",
   });
 
@@ -795,7 +849,7 @@ export async function memberLoginApi(
  * Create a new day-based booking for authenticated member
  */
 export async function createMemberBookingApi(
-  token: string,
+  token: string | undefined,
   bookingData: {
     date: string;
     startTime?: string;
@@ -806,13 +860,19 @@ export async function createMemberBookingApi(
     room_id?: number;
   }
 ) {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "Content-Type": "application/json",
+    "X-Auth-Scope": "member",
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   const response = await fetch(`${API_BASE_URL}/member/bookings`, {
     method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
+    headers,
+    credentials: "same-origin",
     body: JSON.stringify({
       bookingDate: bookingData.date,
       date: bookingData.date,
@@ -1191,13 +1251,18 @@ export async function cancelAdminBookingApi(bookingId: number | string, reason?:
 /**
  * Cancel a booking for authenticated member
  */
-export async function cancelMemberBookingApi(token: string, bookingId: number | string) {
+export async function cancelMemberBookingApi(token: string | undefined, bookingId: number | string) {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "X-Auth-Scope": "member",
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
   const response = await fetch(`${API_BASE_URL}/member/bookings/${bookingId}`, {
     method: "DELETE",
-    headers: {
-      Accept: "application/json",
-      Authorization: `Bearer ${token}`,
-    },
+    headers,
+    credentials: "same-origin",
   });
 
   const result = await response.json();
@@ -1215,18 +1280,23 @@ export async function cancelMemberBookingApi(token: string, bookingId: number | 
  * Change member password
  */
 export async function changeMemberPasswordApi(
-  token: string,
+  token: string | undefined,
   currentPassword: string,
   newPassword: string,
   confirmPassword: string
 ) {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "Content-Type": "application/json",
+    "X-Auth-Scope": "member",
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
   const response = await fetch(`${API_BASE_URL}/member/change-password`, {
     method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
+    headers,
+    credentials: "same-origin",
     body: JSON.stringify({
       currentPassword,
       newPassword,
@@ -1238,6 +1308,10 @@ export async function changeMemberPasswordApi(
 
   if (!response.ok) {
     throw new Error(result.message || "تعذر تغيير كلمة المرور.");
+  }
+
+  if (typeof result?.token === "string" && result.token.trim()) {
+    await persistHttpOnlyCookie("member", result.token.trim());
   }
 
   return result;
@@ -1885,29 +1959,6 @@ export async function getAdminOverviewApi(forceRefresh: boolean = false) {
         if (response.ok) {
           hasOverviewEndpoint = true;
           const result = await response.json();
-          const todayStr = getGazaTodayDateString();
-
-          // Verify actual active attendance for TODAY to fix backend stale/seeded count
-          try {
-            const attRaw = await getAdminAttendanceApi(todayStr).catch(() => ({ data: [] }));
-            const attList = Array.isArray((attRaw as { data?: unknown[] })?.data)
-              ? (attRaw as { data: Record<string, unknown>[] }).data
-              : Array.isArray(attRaw)
-                ? (attRaw as Record<string, unknown>[])
-                : [];
-
-            const realInsideToday = attList.filter((att) => isAttendeeInsideToday(att, todayStr)).length;
-
-            if (result && typeof result === "object") {
-              if (result.topCards) {
-                result.topCards.insideAttendees = realInsideToday;
-              } else {
-                result.insideAttendees = realInsideToday;
-              }
-            }
-          } catch {
-            // Keep original if check fails
-          }
 
           cachedOverviewData = result;
           cachedOverviewTime = Date.now();
@@ -2152,7 +2203,7 @@ export async function adminLoginApi(
     token: result.token,
     admin: adminData,
   };
-  setAdminAuthSession(sessionData);
+  await setAdminAuthSession(sessionData);
 
   return {
     success: true,
@@ -2162,22 +2213,23 @@ export async function adminLoginApi(
   };
 }
 
-export function setAdminAuthSession(data: { token: string; admin: unknown }) {
+export async function setAdminAuthSession(data: { token?: string; admin: unknown }): Promise<void> {
   if (typeof window !== "undefined") {
-    localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(data));
-    const secureFlag = window.location.protocol === "https:" ? "; Secure" : "";
-    document.cookie = `${ADMIN_COOKIE_NAME}=${encodeURIComponent(
-      data.token
-    )}; path=/; max-age=604800; SameSite=Lax${secureFlag}`;
+    localStorage.setItem(
+      ADMIN_STORAGE_KEY,
+      JSON.stringify({ authenticated: true, admin: data.admin })
+    );
+    if (typeof data.token === "string" && data.token.trim()) {
+      await persistHttpOnlyCookie("admin", data.token.trim());
+    }
   }
 }
 
-export function clearAdminAuthSession() {
+export async function clearAdminAuthSession(): Promise<void> {
   if (typeof window !== "undefined") {
     try {
       localStorage.removeItem(ADMIN_STORAGE_KEY);
-      const secureFlag = window.location.protocol === "https:" ? "; Secure" : "";
-      document.cookie = `${ADMIN_COOKIE_NAME}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; SameSite=Lax${secureFlag}`;
+      await clearHttpOnlyCookie("admin");
     } catch (e) {
       console.warn("Failed to clear admin auth session:", e);
     }

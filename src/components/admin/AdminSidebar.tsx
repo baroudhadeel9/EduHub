@@ -45,8 +45,13 @@ export default function AdminSidebar({
     totalMembers: 0,
   });
 
-  const handleLogout = () => {
-    clearAdminAuthSession();
+  const handleLogout = async () => {
+    void fetch("/api/proxy/auth/logout", {
+      method: "POST",
+      headers: { "X-Auth-Scope": "admin" },
+      credentials: "same-origin",
+    }).catch(() => {});
+    await clearAdminAuthSession();
     router.replace("/login");
   };
 

@@ -6,7 +6,7 @@ import { Clock, CalendarDays, Armchair } from "lucide-react";
 import { getAdminOverviewApi, getAdminBookingsApi } from "@/services/applications";
 import { formatHour12 } from "@/utils/dateTime";
 
-interface TodayBookingItem {
+export interface TodayBookingItem {
   id?: string | number;
   time?: string;
   name?: string;
@@ -17,16 +17,21 @@ interface TodayBookingItem {
 
 interface TodayBookingsPanelProps {
   refreshKey?: number;
+  preloadedBookings?: TodayBookingItem[];
 }
 
-export default function TodayBookingsPanel({ refreshKey = 0 }: TodayBookingsPanelProps) {
+export default function TodayBookingsPanel({
+  refreshKey = 0,
+  preloadedBookings,
+}: TodayBookingsPanelProps) {
   const { t, locale, dir } = useLanguage();
   const isRTL = dir === "rtl" || locale === "ar";
   const o = t.admin?.overview;
 
-  const [bookings, setBookings] = useState<TodayBookingItem[]>([]);
+  const [fetchedBookings, setFetchedBookings] = useState<TodayBookingItem[]>([]);
 
   useEffect(() => {
+    if (preloadedBookings !== undefined) return;
     async function loadData() {
       try {
         const todayStr = new Date().toISOString().split("T")[0];
@@ -43,7 +48,7 @@ export default function TodayBookingsPanel({ refreshKey = 0 }: TodayBookingsPane
           overviewRes.status === "fulfilled" && overviewRes.value ? overviewRes.value : null;
 
         if (rawBookings.length > 0) {
-          setBookings(
+          setFetchedBookings(
             rawBookings.map((b: Record<string, unknown>, idx: number) => {
               const user = (b.user as Record<string, unknown>) || {};
               const userName =
@@ -69,16 +74,18 @@ export default function TodayBookingsPanel({ refreshKey = 0 }: TodayBookingsPane
             })
           );
         } else if (overviewData?.todayBookings && overviewData.todayBookings.length > 0) {
-          setBookings(overviewData.todayBookings);
+          setFetchedBookings(overviewData.todayBookings);
         } else {
-          setBookings([]);
+          setFetchedBookings([]);
         }
       } catch (err) {
         console.warn("Could not load today bookings:", err);
       }
     }
     loadData();
-  }, [refreshKey]);
+  }, [refreshKey, preloadedBookings]);
+
+  const bookings = preloadedBookings ?? fetchedBookings;
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs">

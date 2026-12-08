@@ -6,31 +6,46 @@ import { useLanguage } from "@/context/LanguageContext";
 import { ArrowLeft, ArrowRight, UserPlus, UserCheck, Users } from "lucide-react";
 import { getAdminOverviewApi } from "@/services/applications";
 
-export default function OverviewTopCards({ refreshKey = 0 }: { refreshKey?: number }) {
+export interface OverviewTopCardsData {
+  pendingApplications: number;
+  pendingVisitors: number;
+  insideAttendees: number;
+}
+
+export default function OverviewTopCards({
+  refreshKey = 0,
+  preloadedTopCards,
+}: {
+  refreshKey?: number;
+  preloadedTopCards?: OverviewTopCardsData;
+}) {
   const { t, locale, dir } = useLanguage();
   const isRTL = dir === "rtl" || locale === "ar";
   const o = t.admin?.overview;
   const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
 
-  const [topCards, setTopCards] = useState({
+  const [fetchedTopCards, setFetchedTopCards] = useState<OverviewTopCardsData>({
     pendingApplications: 0,
     pendingVisitors: 0,
     insideAttendees: 0,
   });
 
   useEffect(() => {
+    if (preloadedTopCards !== undefined) return;
     async function loadData() {
       try {
         const res = await getAdminOverviewApi(refreshKey > 0);
         if (res.topCards) {
-          setTopCards(res.topCards);
+          setFetchedTopCards(res.topCards);
         }
       } catch (err) {
         console.warn("Could not load overview cards:", err);
       }
     }
     loadData();
-  }, [refreshKey]);
+  }, [refreshKey, preloadedTopCards]);
+
+  const topCards = preloadedTopCards ?? fetchedTopCards;
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">

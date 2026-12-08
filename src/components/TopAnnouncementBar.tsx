@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import { useLanguage } from "@/context/LanguageContext";
 import {
@@ -27,6 +27,7 @@ export default function TopAnnouncementBar() {
   const [config, setConfig] = useState<AnnouncementConfig | null>(null);
   const [isDismissed, setIsDismissed] = useState(false);
   const [isRegModalOpen, setIsRegModalOpen] = useState(false);
+  const lastFetchAtRef = useRef<number>(0);
 
   const handleDismiss = () => {
     setIsDismissed(true);
@@ -47,7 +48,12 @@ export default function TopAnnouncementBar() {
 
     let isMounted = true;
 
-    async function fetchAnnouncement() {
+    async function fetchAnnouncement(force = false) {
+      const now = Date.now();
+      if (!force && lastFetchAtRef.current > 0 && now - lastFetchAtRef.current < 60_000) {
+        return;
+      }
+      lastFetchAtRef.current = now;
       try {
         const res = await getPublicAnnouncementApi();
         if (!isMounted) return;
@@ -75,18 +81,19 @@ export default function TopAnnouncementBar() {
       }
     }
 
-    fetchAnnouncement();
+    fetchAnnouncement(true);
 
-    const handleSync = () => fetchAnnouncement();
-    window.addEventListener("focus", handleSync);
-    window.addEventListener("eduhub_announcement_updated", handleSync);
-    window.addEventListener("storage", handleSync);
+    const handleFocus = () => fetchAnnouncement(false);
+    const handleForcedSync = () => fetchAnnouncement(true);
+    window.addEventListener("focus", handleFocus);
+    window.addEventListener("eduhub_announcement_updated", handleForcedSync);
+    window.addEventListener("storage", handleForcedSync);
 
     return () => {
       isMounted = false;
-      window.removeEventListener("focus", handleSync);
-      window.removeEventListener("eduhub_announcement_updated", handleSync);
-      window.removeEventListener("storage", handleSync);
+      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("eduhub_announcement_updated", handleForcedSync);
+      window.removeEventListener("storage", handleForcedSync);
     };
   }, []);
 

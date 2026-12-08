@@ -1,5 +1,6 @@
 export interface AdminStoredSession {
   token?: string | null;
+  authenticated?: boolean;
   admin?: unknown;
   [key: string]: unknown;
 }
@@ -93,9 +94,10 @@ export async function verifyAdminGuardSession(params: {
 
   const session = getSession();
   const token = typeof session?.token === "string" ? session.token.trim() : "";
+  const isCookieSession = Boolean(session?.authenticated);
   const role = getStoredAdminRole(session?.admin);
 
-  if (!session || !token) {
+  if (!session || (!token && !isCookieSession)) {
     return {
       status: "redirect",
       shouldRender: false,
@@ -116,12 +118,17 @@ export async function verifyAdminGuardSession(params: {
     };
   }
 
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "X-Auth-Scope": "admin",
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   try {
     const res = await fetchFn("/api/proxy/auth/me", {
-      headers: {
-        Accept: "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+      headers,
       cache: "no-store",
       signal,
     });
@@ -186,9 +193,10 @@ export async function checkAdminLoginAutoRedirect(params: {
 
   const session = getSession();
   const token = typeof session?.token === "string" ? session.token.trim() : "";
+  const isCookieSession = Boolean(session?.authenticated);
   const role = getStoredAdminRole(session?.admin);
 
-  if (!session || !token) {
+  if (!session || (!token && !isCookieSession)) {
     return { action: "stay", clearedSession: false };
   }
 
@@ -197,12 +205,17 @@ export async function checkAdminLoginAutoRedirect(params: {
     return { action: "stay", clearedSession: true };
   }
 
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "X-Auth-Scope": "admin",
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   try {
     const res = await fetchFn("/api/proxy/auth/me", {
-      headers: {
-        Accept: "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+      headers,
       cache: "no-store",
       signal,
     });

@@ -26,6 +26,7 @@ export default function EventsSection() {
 
   const sectionRef = useRef<HTMLElement>(null);
   const sliderRef = useRef<HTMLDivElement>(null);
+  const lastFetchAtRef = useRef<number>(0);
 
   const [isInView, setIsInView] = useState(true);
   const [events, setEvents] = useState<EventItem[]>(() => t.eventsSection.items as unknown as EventItem[]);
@@ -154,9 +155,15 @@ export default function EventsSection() {
   const mouseStartXRef = useRef(0);
   const mouseScrollLeftRef = useRef(0);
 
-  // Fetch live public events
-  const fetchLiveEvents = useCallback(() => {
-    getPublicEventsApi()
+  // Fetch live public events (with 60s window-focus cooldown)
+  const fetchLiveEvents = useCallback(
+    (force: boolean = false) => {
+      const now = Date.now();
+      if (!force && lastFetchAtRef.current > 0 && now - lastFetchAtRef.current < 60_000) {
+        return;
+      }
+      lastFetchAtRef.current = now;
+      getPublicEventsApi()
       .then((res) => {
         if (res.success && Array.isArray(res.data) && res.data.length > 0) {
           // Ensure the official opening event is never removed by live API sync
@@ -190,19 +197,20 @@ export default function EventsSection() {
       });
   }, [t.eventsSection.items]);
 
-  // Fetch on mount + auto-sync on window focus or admin update events
+  // Fetch on mount + auto-sync on window focus (60s cooldown) or admin update events
   useEffect(() => {
-    fetchLiveEvents();
+    fetchLiveEvents(true);
 
-    const handleSync = () => fetchLiveEvents();
-    window.addEventListener("focus", handleSync);
-    window.addEventListener("eduhub_events_updated", handleSync);
-    window.addEventListener("storage", handleSync);
+    const handleFocus = () => fetchLiveEvents(false);
+    const handleForcedSync = () => fetchLiveEvents(true);
+    window.addEventListener("focus", handleFocus);
+    window.addEventListener("eduhub_events_updated", handleForcedSync);
+    window.addEventListener("storage", handleForcedSync);
 
     return () => {
-      window.removeEventListener("focus", handleSync);
-      window.removeEventListener("eduhub_events_updated", handleSync);
-      window.removeEventListener("storage", handleSync);
+      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("eduhub_events_updated", handleForcedSync);
+      window.removeEventListener("storage", handleForcedSync);
     };
   }, [fetchLiveEvents]);
 
