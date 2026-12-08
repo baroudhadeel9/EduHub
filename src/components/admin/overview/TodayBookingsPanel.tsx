@@ -15,6 +15,57 @@ export interface TodayBookingItem {
   type?: string;
 }
 
+/**
+ * Normalize either pre-formatted TodayBookingItem objects or raw Attendance rows
+ * returned by VisitorPassController::adminOverview() into safe display items.
+ */
+export function normalizeTodayOverviewItems(items: unknown[]): TodayBookingItem[] {
+  return items.map((raw, idx) => {
+    const item = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    if (typeof item.name === "string" && item.name.trim() && (item.time || item.desk)) {
+      return item as unknown as TodayBookingItem;
+    }
+
+    const user = (item.user as Record<string, unknown>) || {};
+    const visitorPass = (item.visitor_pass as Record<string, unknown>) || {};
+    const displayName =
+      (typeof user.name === "string" && user.name.trim()) ||
+      (typeof visitorPass.full_name === "string" && visitorPass.full_name.trim()) ||
+      (typeof item.guest_name === "string" && item.guest_name.trim()) ||
+      "مستفيد مسجل";
+
+    const rawCheckIn = typeof item.check_in_at === "string" ? item.check_in_at : "";
+    let timeStr = "اليوم";
+    if (rawCheckIn) {
+      const timeMatch = rawCheckIn.match(/(\d{2}:\d{2})/);
+      if (timeMatch?.[1]) {
+        timeStr = formatHour12(timeMatch[1]);
+      }
+    }
+
+    const memberType =
+      (typeof item.guest_member_type === "string" && item.guest_member_type) ||
+      (typeof item.type === "string" && item.type) ||
+      (typeof user.member_type === "string" && user.member_type) ||
+      "";
+    const typeLabel =
+      memberType === "visitor"
+        ? "زائر"
+        : memberType === "freelancer"
+          ? "عمل حر"
+          : "طالب";
+
+    return {
+      id: (item.id as string | number) || idx + 1,
+      name: displayName,
+      time: timeStr,
+      desk: typeof item.scheduled_slot === "string" && item.scheduled_slot.trim() ? item.scheduled_slot : "حضور مباشر",
+      type: typeLabel,
+      reason: typeof item.notes === "string" && item.notes.trim() ? item.notes : "حضور مساحة العمل",
+    };
+  });
+}
+
 interface TodayBookingsPanelProps {
   refreshKey?: number;
   preloadedBookings?: TodayBookingItem[];
@@ -74,7 +125,7 @@ export default function TodayBookingsPanel({
             })
           );
         } else if (overviewData?.todayBookings && overviewData.todayBookings.length > 0) {
-          setFetchedBookings(overviewData.todayBookings);
+          setFetchedBookings(normalizeTodayOverviewItems(overviewData.todayBookings));
         } else {
           setFetchedBookings([]);
         }

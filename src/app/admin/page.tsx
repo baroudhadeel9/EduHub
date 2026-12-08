@@ -7,7 +7,10 @@ import AdminSidebar from "@/components/admin/AdminSidebar";
 import OverviewHeader from "@/components/admin/overview/OverviewHeader";
 import QuickActionsBar from "@/components/admin/overview/QuickActionsBar";
 import OverviewTopCards, { OverviewTopCardsData } from "@/components/admin/overview/OverviewTopCards";
-import TodayBookingsPanel, { TodayBookingItem } from "@/components/admin/overview/TodayBookingsPanel";
+import TodayBookingsPanel, {
+  TodayBookingItem,
+  normalizeTodayOverviewItems,
+} from "@/components/admin/overview/TodayBookingsPanel";
 import { formatHour12 } from "@/utils/dateTime";
 import { AttendanceRecord } from "@/components/admin/types";
 import {
@@ -104,7 +107,7 @@ export default function AdminOverviewPage() {
             })
           );
         } else if (overviewData?.todayBookings && overviewData.todayBookings.length > 0) {
-          setTodayBookings(overviewData.todayBookings);
+          setTodayBookings(normalizeTodayOverviewItems(overviewData.todayBookings));
         } else {
           setTodayBookings([]);
         }

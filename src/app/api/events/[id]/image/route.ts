@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 
 const CLOUD_FALLBACK = "https://api.gazaeduhub.com/api";
 const IS_LOCAL_ISOLATED =
-  process.env.NODE_ENV === "development" ||
-  process.env.DISABLE_CLOUD_FALLBACK === "true";
+  process.env.DISABLE_CLOUD_FALLBACK === "true" ||
+  (!process.env.BACKEND_API_URL && process.env.NODE_ENV === "development");
 const BACKEND_TARGET =
   process.env.BACKEND_API_URL ||
   (IS_LOCAL_ISOLATED

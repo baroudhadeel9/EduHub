@@ -4,8 +4,8 @@ const CLOUD_FALLBACK = "https://api.gazaeduhub.com/api";
 const RENDER_DIRECT_FALLBACK = "https://eduhub-api-uz1z.onrender.com/api";
 
 const IS_LOCAL_ISOLATED =
-  process.env.NODE_ENV === "development" ||
-  process.env.DISABLE_CLOUD_FALLBACK === "true";
+  process.env.DISABLE_CLOUD_FALLBACK === "true" ||
+  (!process.env.BACKEND_API_URL && process.env.NODE_ENV === "development");
 
 const BACKEND_TARGET =
   process.env.BACKEND_API_URL ||
@@ -166,12 +166,15 @@ async function handleProxy(
 
     if (!upstreamRes) {
       console.error("Next.js Proxy upstream error:", err);
+      const isLocalTarget =
+        targetUrl.includes("127.0.0.1") || targetUrl.includes("localhost");
       return NextResponse.json(
         {
           success: false,
-          message: IS_LOCAL_ISOLATED
-            ? "تعذر الاتصال بسيرفر الباك إند المحلي (127.0.0.1:8000). الوضع المحلي معزول تماماً عن الإنتاج."
-            : "تعذر الاتصال بسيرفر الباك إند حالياً. يرجى الانتظار ثوانٍ حتى يستيقظ السيرفر من وضع الخمول.",
+          message:
+            IS_LOCAL_ISOLATED || isLocalTarget
+              ? "تعذر الاتصال بسيرفر الباك إند المحلي (127.0.0.1:8000). الوضع المحلي معزول تماماً عن الإنتاج."
+              : "تعذر الاتصال بسيرفر الباك إند حالياً. يرجى الانتظار ثوانٍ حتى يستيقظ السيرفر من وضع الخمول.",
         },
         {
           status: 502,

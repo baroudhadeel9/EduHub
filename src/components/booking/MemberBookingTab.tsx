@@ -209,7 +209,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
         // Silently sync latest bookings with full attendance from backend via HttpOnly cookie
         getMemberBookingsApi()
           .then((freshBookings) => {
-            if (!isMounted || !Array.isArray(freshBookings) || freshBookings.length === 0) return;
+            if (!isMounted || !Array.isArray(freshBookings)) return;
             setBookings(
               freshBookings.map((b: Record<string, unknown>) =>
                 mapRawBookingToMemberBooking(b)
@@ -394,7 +394,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
             return updated;
           });
         })
-        .catch(() => {});
+        .catch(() => { });
 
       if (res.member.bookings && res.member.bookings.length > 0) {
         setBookings(
@@ -409,9 +409,9 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
       const msg = err instanceof Error ? err.message : "";
       setLoginError(
         msg ||
-          (isRTL
-            ? "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم يتم اعتماد عضويتك بعد."
-            : "Invalid credentials or membership not approved yet.")
+        (isRTL
+          ? "البريد الإلكتروني أو كلمة المرور غير صحيحة، أو لم يتم اعتماد عضويتك بعد."
+          : "Invalid credentials or membership not approved yet.")
       );
     } finally {
       setLoginLoading(false);
@@ -423,7 +423,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
       method: "POST",
       headers: { "X-Auth-Scope": "member" },
       credentials: "same-origin",
-    }).catch(() => {});
+    }).catch(() => { });
     void clearMemberAuthSession();
     setIsLoggedIn(false);
     setAuthToken("");
@@ -505,7 +505,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
               setAvailableRooms(overviewRes.rooms);
             }
           })
-          .catch(() => {});
+          .catch(() => { });
 
         if (res.warning) {
           setBookingWarning(res.warning);
@@ -537,7 +537,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
               });
             }
           })
-          .catch(() => {});
+          .catch(() => { });
       } else {
         throw new Error(
           isRTL
@@ -576,14 +576,14 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
         prev.map((b) =>
           b.id === bookingId
             ? {
-                ...b,
-                status: "cancelled",
-                attendanceStatus: "cancelled",
-                statusBadge: "cancelled",
-                statusLabel: isRTL ? "ملغي" : "Cancelled",
-                attendanceSummary: isRTL ? "تم إلغاء الحجز بواسطة العضو" : "Cancelled by member",
-                canCancel: false,
-              }
+              ...b,
+              status: "cancelled",
+              attendanceStatus: "cancelled",
+              statusBadge: "cancelled",
+              statusLabel: isRTL ? "ملغي" : "Cancelled",
+              attendanceSummary: isRTL ? "تم إلغاء الحجز بواسطة العضو" : "Cancelled by member",
+              canCancel: false,
+            }
             : b
         )
       );
