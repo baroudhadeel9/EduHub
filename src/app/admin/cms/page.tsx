@@ -25,7 +25,6 @@ import {
   EyeOff,
   Image as ImageIcon,
   Loader2,
-  AlertTriangle,
   ExternalLink,
 } from "lucide-react";
 
@@ -36,7 +35,6 @@ export default function AdminCmsPage() {
 
   const [sections, setSections] = useState<CmsSectionRecord[]>([]);
   const [selectedKey, setSelectedKey] = useState<CmsSectionKey>("hero");
-  const [ephemeralWarning, setEphemeralWarning] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reordering, setReordering] = useState(false);
@@ -48,7 +46,6 @@ export default function AdminCmsPage() {
     try {
       const res = await getAdminCmsSectionsApi();
       setSections(res.sections);
-      setEphemeralWarning(res.ephemeralStorageWarning);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load CMS.");
     } finally {
@@ -190,24 +187,6 @@ export default function AdminCmsPage() {
                 </a>
               </div>
             </div>
-
-            {ephemeralWarning && (
-              <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">
-                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold">
-                    {isRTL
-                      ? "تنبيه تخزين الملفات في الإنتاج (Render):"
-                      : "Production Media Storage Notice:"}
-                  </p>
-                  <p>
-                    {isRTL
-                      ? "القرص المحلي على Render مؤقت عند إعادة التشغيل. لحفظ صور وفيديوهات الـ CMS بشكل دائم يرجى ضبط S3/R2 ومتغير CMS_MEDIA_DISK=s3."
-                      : "Local disk on Render is ephemeral across restarts. Configure S3/R2 env vars with CMS_MEDIA_DISK=s3 for permanent uploads."}
-                  </p>
-                </div>
-              </div>
-            )}
 
             {error && (
               <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">

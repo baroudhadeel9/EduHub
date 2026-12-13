@@ -284,7 +284,7 @@ export default function ApplicationDetailModal({
     setErrorMessage("");
     setMessage("");
     try {
-      const quota = application.category.includes("طالب") ? 25 : 35;
+      const quota = application.category.includes("طالب") ? 24 : 32;
       const result = await onUpdateStatus(
         application.id,
         "approved",

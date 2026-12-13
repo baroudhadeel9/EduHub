@@ -325,7 +325,7 @@ export function normalizeMembershipApplication(
         ? raw.assignedQuota
         : typeof raw.assigned_quota === "number"
           ? raw.assigned_quota
-          : 25,
+          : 24,
     temporaryPassword: safeStr(raw.temporaryPassword || raw.temporary_password),
 
     // 1. Personal & Contact
@@ -1069,7 +1069,7 @@ export interface RenewMemberQuotaPayload {
 }
 
 /**
- * Explicitly approve and renew a member's monthly quota cycle by Admin (25h student / 30h freelancer)
+ * Explicitly approve and renew a member's monthly quota cycle by Admin (24h student / 32h freelancer)
  */
 export async function renewMemberQuotaApi(
   id: string | number,
@@ -1405,9 +1405,9 @@ function isAttendeeInsideToday(att: Record<string, unknown>, todayStr: string): 
   const hasArrival = Boolean(arrivalRaw && arrivalRaw !== "لم يسجل بعد" && arrivalRaw !== "Not recorded");
   const hasDeparture = Boolean(
     departureRaw &&
-      departureRaw !== "-" &&
-      departureRaw !== "داخل المساحة الآن" &&
-      departureRaw !== "Inside space now"
+    departureRaw !== "-" &&
+    departureRaw !== "داخل المساحة الآن" &&
+    departureRaw !== "Inside space now"
   );
 
   const hasCheckIn = Boolean(att.check_in || att.checkIn || att.check_in_time || hasArrival);
