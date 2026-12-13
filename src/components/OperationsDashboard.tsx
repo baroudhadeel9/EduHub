@@ -89,18 +89,30 @@ export default function OperationsDashboard() {
     };
   }, []);
 
+  const dashboardCms = t.dashboard as unknown as {
+    powerCustomValue?: string;
+    internetSpeedOverride?: string;
+    seatsOverride?: string;
+    beneficiariesOverride?: string;
+  };
+  const parsedInternet = Number(dashboardCms.internetSpeedOverride);
+  const parsedSeats = Number(dashboardCms.seatsOverride);
+  const parsedBeneficiaries = Number(dashboardCms.beneficiariesOverride);
+
   const cards: DashboardCard[] = [
     {
       id: "power",
       title: t.dashboard.powerTitle || (isRTL ? "الطاقة الشمسية" : "Solar Power"),
-      customValue: isRTL ? "كهرباء من مصادر متجددة" : "Renewable Energy Sources",
+      customValue:
+        dashboardCms.powerCustomValue ||
+        (isRTL ? "كهرباء من مصادر متجددة" : "Renewable Energy Sources"),
       icon: Zap,
       iconBg: "bg-amber-500/10 text-amber-600 group-hover:bg-amber-500 group-hover:text-white",
     },
     {
       id: "internet",
       title: t.dashboard.internetTitle || (isRTL ? "إنترنت فائق السرعة" : "High-Speed Internet Link"),
-      numericTarget: stats.internetSpeedMbps,
+      numericTarget: Number.isFinite(parsedInternet) && parsedInternet > 0 ? parsedInternet : stats.internetSpeedMbps,
       displayPrefix: "",
       displaySuffix: isRTL ? " ميجا" : " Mbps",
       icon: Wifi,
@@ -109,7 +121,7 @@ export default function OperationsDashboard() {
     {
       id: "capacity",
       title: t.dashboard.seatsTitle || (isRTL ? "المقاعد الدراسية المجهزة" : "Equipped Study Desks"),
-      numericTarget: stats.availableSeats,
+      numericTarget: Number.isFinite(parsedSeats) && parsedSeats > 0 ? parsedSeats : stats.availableSeats,
       displayPrefix: "",
       displaySuffix: "",
       icon: Armchair,
@@ -118,7 +130,7 @@ export default function OperationsDashboard() {
     {
       id: "beneficiaries",
       title: t.dashboard.beneficiariesTitle || (isRTL ? "الطلاب والمستفيدون" : "Monthly Active Learners"),
-      numericTarget: stats.activeLearnersCount,
+      numericTarget: Number.isFinite(parsedBeneficiaries) && parsedBeneficiaries > 0 ? parsedBeneficiaries : stats.activeLearnersCount,
       displayPrefix: "+",
       displaySuffix: "",
       icon: Users,

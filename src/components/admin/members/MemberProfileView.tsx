@@ -97,10 +97,17 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
             ...details,
             history: details.history || [],
             hoursUsed: details.hoursUsed || 0,
-            hoursLimit: details.hoursLimit || 35,
-            remainingHours: details.remainingHours ?? Math.max(0, (details.hoursLimit || 35) - (details.hoursUsed || 0)),
+            hoursLimit: details.hoursLimit || (details.type === "freelancer" ? 32 : 24),
+            remainingHours: details.remainingHours ?? Math.max(0, (details.hoursLimit || (details.type === "freelancer" ? 32 : 24)) - (details.hoursUsed || 0)),
             dueAmount: details.dueAmount || 0,
             lastBooking: details.lastBooking || (isRTL ? "لا يوجد حجز بعد" : "No bookings yet"),
+            weeklyLimit: Number(details.weekly_allocated_hours ?? (details.type === "freelancer" ? 8 : 6)),
+            weeklyUsed: Number(details.weekly_used_hours ?? 0),
+            weeklyRemaining: Number(details.weekly_remaining_hours ?? (details.type === "freelancer" ? 8 : 6)),
+            currentWeek: Number(details.current_week ?? 1),
+            totalWeeks: Number(details.total_weeks ?? 4),
+            isStopped: Boolean(details.is_stopped ?? details.is_renewal_due),
+            weeklyBreakdown: Array.isArray(details.weekly_breakdown) ? details.weekly_breakdown : undefined,
             registration: details.registration || undefined,
             achievements: details.achievements || [],
             achievementsCount: details.achievementsCount || (details.achievements?.length ?? 0),
@@ -108,18 +115,30 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
         } else {
           // Fallback to list search if details endpoint was unreachable
           const list = await getAdminMembersApi();
-          const found = (list as MemberRecord[]).find((m) => String(m.id) === String(memberId));
+          const found = (list as Record<string, unknown>[]).find((m) => String(m.id) === String(memberId));
           if (found) {
+            const rawFound = found as Record<string, unknown>;
+            const foundType = String(rawFound.type || rawFound.member_type || "student").includes("free") ? "freelancer" : "student";
+            const fallbackLimit = Number(rawFound.hoursLimit ?? rawFound.hours_limit ?? (foundType === "freelancer" ? 32 : 24));
+            const fallbackUsed = Number(rawFound.hoursUsed ?? rawFound.hours_used ?? 0);
             setMember({
-              ...found,
-              history: found.history || [],
-              hoursUsed: found.hoursUsed || 0,
-              hoursLimit: found.hoursLimit || 35,
-              remainingHours: found.remainingHours ?? Math.max(0, (found.hoursLimit || 35) - (found.hoursUsed || 0)),
-              dueAmount: found.dueAmount || 0,
-              lastBooking: found.lastBooking || (isRTL ? "لا يوجد حجز بعد" : "No bookings yet"),
-              achievements: found.achievements || [],
-              achievementsCount: found.achievementsCount || (found.achievements?.length ?? 0),
+              ...(rawFound as unknown as MemberRecord),
+              type: foundType,
+              history: (rawFound.history as MemberRecord["history"]) || [],
+              hoursUsed: fallbackUsed,
+              hoursLimit: fallbackLimit,
+              remainingHours: Number(rawFound.remainingHours ?? rawFound.remaining_hours ?? Math.max(0, fallbackLimit - fallbackUsed)),
+              dueAmount: Number(rawFound.dueAmount ?? rawFound.due_amount ?? 0),
+              lastBooking: String(rawFound.lastBooking || (isRTL ? "لا يوجد حجز بعد" : "No bookings yet")),
+              weeklyLimit: Number(rawFound.weekly_allocated_hours ?? (foundType === "freelancer" ? 8 : 6)),
+              weeklyUsed: Number(rawFound.weekly_used_hours ?? 0),
+              weeklyRemaining: Number(rawFound.weekly_remaining_hours ?? (foundType === "freelancer" ? 8 : 6)),
+              currentWeek: Number(rawFound.current_week ?? 1),
+              totalWeeks: Number(rawFound.total_weeks ?? 4),
+              isStopped: Boolean(rawFound.is_stopped ?? rawFound.is_renewal_due),
+              weeklyBreakdown: Array.isArray(rawFound.weekly_breakdown) ? rawFound.weekly_breakdown : undefined,
+              achievements: (rawFound.achievements as MemberRecord["achievements"]) || [],
+              achievementsCount: Number(rawFound.achievementsCount ?? ((rawFound.achievements as unknown[])?.length ?? 0)),
             });
           } else {
             setMember(null);
@@ -273,6 +292,7 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
   };
 
   const [adjustHoursModalOpen, setAdjustHoursModalOpen] = useState(false);
+  const [initialAdjustWeek, setInitialAdjustWeek] = useState<"all" | number>("all");
 
   if (loading) {
     return (
@@ -439,7 +459,10 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
               <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-auto shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setAdjustHoursModalOpen(true)}
+                  onClick={() => {
+                    setInitialAdjustWeek("all");
+                    setAdjustHoursModalOpen(true);
+                  }}
                   className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 text-xs font-bold transition-all shadow-2xs active:scale-95 cursor-pointer"
                 >
                   <Clock className="w-3.5 h-3.5 text-emerald-600" />
@@ -766,7 +789,10 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
               member={member}
               percentage={percentage}
               isRTL={isRTL}
-              onOpenAdjustHours={() => setAdjustHoursModalOpen(true)}
+              onOpenAdjustHours={(weekNum = "all") => {
+                setInitialAdjustWeek(weekNum);
+                setAdjustHoursModalOpen(true);
+              }}
             />
           )}
 
@@ -900,6 +926,8 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
                           extraHours: updated.extra_hours,
                           remainingHours: updated.remaining_hours,
                           dueAmount: updated.extra_amount_due,
+                          weeklyLimit: updated.weekly_allocated_hours ?? prev.weeklyLimit,
+                          weeklyBreakdown: updated.weekly_breakdown ?? prev.weeklyBreakdown,
                         }
                       : prev
                   );
@@ -910,6 +938,9 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
               memberType={member.type}
               currentLimit={member.hoursLimit}
               currentUsed={member.hoursUsed}
+              weeklyBreakdown={member.weeklyBreakdown}
+              currentWeek={member.currentWeek}
+              initialWeek={initialAdjustWeek}
               isRTL={isRTL}
             />
           )}

@@ -192,6 +192,11 @@ export default function TransparencyWall({ onOpenDonation }: TransparencyWallPro
 
   const activeItem = budgetItems.find((b) => b.id === activeCategoryId);
 
+  const itemsBudgetSum = budgetItems.reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
+  const totalBudget =
+    (Number(tw?.monthlyBudgetTotal) > 0 ? Number(tw?.monthlyBudgetTotal) : 0) ||
+    (itemsBudgetSum > 0 ? itemsBudgetSum : 2500);
+
   // Pre-calculate SVG arcs for the Donut Chart
   const radius = 110;
   const circumference = 2 * Math.PI * radius; // ~691.15
@@ -202,7 +207,7 @@ export default function TransparencyWall({ onOpenDonation }: TransparencyWallPro
   const arcs = budgetItems.reduce<
     Array<{ id: string; arcLength: number; offset: number; color: string }>
   >((acc, item) => {
-    const arcLength = (item.amount / 2500) * usableCircumference;
+    const arcLength = ((Number(item.amount) || 0) / totalBudget) * usableCircumference;
     const offset =
       acc.length === 0
         ? 0
@@ -315,7 +320,7 @@ export default function TransparencyWall({ onOpenDonation }: TransparencyWallPro
                           {tw?.monthlyTotal}
                         </span>
                         <div className="text-3xl sm:text-4xl font-black text-emerald-950 font-mono tracking-tight">
-                          $2,500
+                          ${totalBudget.toLocaleString("en-US")}
                         </div>
                         <span className="inline-block text-xs font-black px-2.5 py-0.5 rounded-full bg-emerald-800 text-white shadow-2xs">
                           {tw?.pillarsCount}
@@ -545,6 +550,7 @@ export default function TransparencyWall({ onOpenDonation }: TransparencyWallPro
                 fill
                 className="object-contain"
                 sizes="(max-width: 1024px) 100vw, 1024px"
+                unoptimized={!lightboxItem.image.startsWith("/images/")}
                 priority
               />
             </div>

@@ -4,6 +4,7 @@ import React from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { X, Heart, ExternalLink, ShieldCheck, Sparkles } from "lucide-react";
 import { OFFICIAL_ZEFFY_DONATION_URL } from "@/constants/links";
+import { sanitizeExternalUrl } from "@/utils/url";
 
 interface DonationModalProps {
   isOpen: boolean;
@@ -23,7 +24,8 @@ export default function DonationModal({
   if (!isOpen) return null;
 
   const handleProceed = () => {
-    window.open(OFFICIAL_ZEFFY_DONATION_URL, "_blank", "noopener,noreferrer");
+    const targetUrl = sanitizeExternalUrl(dm?.donationUrl) || OFFICIAL_ZEFFY_DONATION_URL;
+    window.open(targetUrl, "_blank", "noopener,noreferrer");
     onClose();
   };
 

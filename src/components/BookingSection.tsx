@@ -34,7 +34,7 @@ export default function BookingSection() {
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs sm:text-sm font-extrabold text-emerald-800 mb-3 shadow-2xs">
             <CalendarCheck className="w-4 h-4 text-emerald-600" />
             <span>
-              {bp?.badge || (isRTL ? "بوابة حجز المقاعد ومساحات العمل" : "EduHub Desk & Sanctuary Reservation")}
+              {t.bookingSection.badge || bp?.badge || (isRTL ? "بوابة حجز المقاعد ومساحات العمل" : "EduHub Desk & Sanctuary Reservation")}
             </span>
           </div>
 
@@ -42,13 +42,14 @@ export default function BookingSection() {
             id="booking-title"
             className="text-3xl sm:text-4xl lg:text-5xl font-black text-brand-navy tracking-tight mb-4"
           >
-            {isRTL ? "احجز مقعدك في إديو هب" : "Reserve Your Seat at EduHub"}
+            {t.bookingSection.title || (isRTL ? "احجز مقعدك في إديو هب" : "Reserve Your Seat at EduHub")}
           </h2>
 
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal max-w-2xl mx-auto">
-            {isRTL
-              ? "نوفر لطلاب الجامعات والمستقلين في غزة بيئة دراسة وعمل مجهزة بالكهرباء المستقرة وإنترنت عالي السرعة (100 ميجا) مجاناً 100% وفق نظام حجز عادل ومنظم."
-              : "Providing Gaza students and freelancers with a free, stable work sanctuary powered by solar energy and high-speed 100 Mbps internet."}
+            {t.bookingSection.subtitle ||
+              (isRTL
+                ? "نوفر لطلاب الجامعات والمستقلين في غزة بيئة دراسة وعمل مجهزة بالكهرباء المستقرة وإنترنت عالي السرعة (100 ميجا) مجاناً 100% وفق نظام حجز عادل ومنظم."
+                : "Providing Gaza students and freelancers with a free, stable work sanctuary powered by solar energy and high-speed 100 Mbps internet.")}
           </p>
         </div>
 

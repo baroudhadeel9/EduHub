@@ -139,7 +139,7 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
           const rawType = String(d.type || d.member_type || "student");
           const memberType: MemberType = rawType.includes("free") || rawType.includes("مستقل") ? "freelancer" : "student";
           const quota = (d.current_quota || {}) as Record<string, number>;
-          const hoursLimit = Number(d.hoursLimit ?? d.hours_limit ?? quota.allocated_hours ?? (memberType === "student" ? 25 : 35));
+          const hoursLimit = Number(d.hoursLimit ?? d.hours_limit ?? quota.allocated_hours ?? (memberType === "student" ? 24 : 32));
           const hoursUsed = Number(d.hoursUsed ?? d.hours_used ?? quota.used_hours ?? 0);
           const extraHours = Number(d.extraHours ?? d.extra_hours ?? quota.extra_hours ?? 0);
           const remainingHours = Math.max(0, hoursLimit - hoursUsed);
@@ -176,7 +176,16 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
             daysUntilRenewal: typeof d.daysUntilRenewal === "number" ? d.daysUntilRenewal : (typeof d.days_until_renewal === "number" ? d.days_until_renewal : undefined),
             isRenewalDue: Boolean(d.is_renewal_due),
             renewalStatus: typeof d.renewal_status === "string" ? d.renewal_status : undefined,
-            renewalHours: Number(d.renewal_hours ?? (memberType === "freelancer" ? 30 : 25)),
+            renewalHours: Number(d.renewal_hours ?? (memberType === "freelancer" ? 32 : 24)),
+            weeklyLimit: Number(d.weekly_allocated_hours ?? (memberType === "freelancer" ? 8 : 6)),
+            weeklyUsed: Number(d.weekly_used_hours ?? 0),
+            weeklyRemaining: Number(d.weekly_remaining_hours ?? (memberType === "freelancer" ? 8 : 6)),
+            currentWeek: Number(d.current_week ?? 1),
+            totalWeeks: Number(d.total_weeks ?? 4),
+            isStopped: Boolean(d.is_stopped ?? d.is_renewal_due),
+            weeklyBreakdown: Array.isArray(d.weekly_breakdown)
+              ? (d.weekly_breakdown as MemberRecord["weeklyBreakdown"])
+              : undefined,
             currentMonthYear:
               typeof d.current_month_year === "string"
                 ? d.current_month_year
@@ -240,7 +249,8 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
       newGender = "male";
     }
 
-    const limit = newType === "student" ? 25 : 35;
+    const limit = newType === "student" ? 24 : 32;
+    const weekly = newType === "student" ? 6 : 8;
     const avatarColor =
       newType === "student"
         ? "bg-emerald-50 text-emerald-800 border-emerald-200"
@@ -256,6 +266,8 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
               type: newType,
               gender: newGender,
               hoursLimit: limit,
+              weeklyLimit: weekly,
+              renewalHours: limit,
               remainingHours: Math.max(0, limit - m.hoursUsed),
               avatarColor,
             }
@@ -269,6 +281,7 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
         type: newType,
         gender: newGender,
       });
+      await loadMembers();
     } catch (err: unknown) {
       setMembers(prevMembers);
       const msg = err instanceof Error ? err.message : "";
@@ -397,7 +410,7 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
             <Briefcase className="w-4 h-4 text-teal-600" />
           </div>
           <div className="text-2xl font-black text-slate-900">{freelancerCount}</div>
-          <div className="text-[11px] text-slate-400">{isRTL ? "35 ساعة شهرياً" : "35h monthly limit"}</div>
+          <div className="text-[11px] text-slate-400">{isRTL ? "8س/أسبوع (32س/شهر)" : "8h/wk (32h/mo)"}</div>
         </div>
 
         <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs space-y-1">
@@ -406,7 +419,7 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
             <GraduationCap className="w-4 h-4 text-emerald-700" />
           </div>
           <div className="text-2xl font-black text-slate-900">{studentCount}</div>
-          <div className="text-[11px] text-slate-400">{isRTL ? "25 ساعة شهرياً" : "25h monthly limit"}</div>
+          <div className="text-[11px] text-slate-400">{isRTL ? "6س/أسبوع (24س/شهر)" : "6h/wk (24h/mo)"}</div>
         </div>
       </div>
 
@@ -592,8 +605,8 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                                   }}
                                   title={
                                     isRTL
-                                      ? `تجديد الحصة للعضو (${member.renewalHours ?? (member.type === "freelancer" ? 30 : 25)} ساعة)`
-                                      : `Renew member quota (${member.renewalHours ?? (member.type === "freelancer" ? 30 : 25)}h)`
+                                      ? `تجديد الحصة الشهرية (${member.renewalHours ?? (member.type === "freelancer" ? 32 : 24)} ساعة — 4 أسابيع)`
+                                      : `Renew monthly quota (${member.renewalHours ?? (member.type === "freelancer" ? 32 : 24)}h — 4 weeks)`
                                   }
                                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer shrink-0 active:scale-95 ${
                                     member.isRenewalDue
@@ -604,8 +617,8 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                                   <RefreshCw className="w-3 h-3 shrink-0" />
                                   <span>
                                     {isRTL
-                                      ? `تجديد الحصة (${member.renewalHours ?? (member.type === "freelancer" ? 30 : 25)}س)`
-                                      : `Renew Quota (${member.renewalHours ?? (member.type === "freelancer" ? 30 : 25)}h)`}
+                                      ? `تجديد الحصة (${member.renewalHours ?? (member.type === "freelancer" ? 32 : 24)}س)`
+                                      : `Renew Quota (${member.renewalHours ?? (member.type === "freelancer" ? 32 : 24)}h)`}
                                   </span>
                                 </button>
                                 {member.renewalDate && (
@@ -651,10 +664,10 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                       </div>
                     </td>
 
-                    {/* Progress Bar & Hours */}
+                    {/* Progress Bar & Hours (Weekly + Monthly) */}
                     <td className="py-3.5 px-4">
                       <div className="space-y-1 max-w-xs">
-                        <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                        <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-700">
                           <span>
                             {member.hoursUsed} من {member.hoursLimit} س
                           </span>
@@ -664,7 +677,9 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                             </span>
                           ) : (
                             <span className="text-slate-400 font-medium text-[11px]">
-                              متبقي {member.remainingHours} س
+                              {isRTL
+                                ? `أسبوع ${member.currentWeek ?? 1}/4 (${member.isStopped ? "متوقف" : `${member.weeklyUsed ?? 0}/${member.weeklyLimit ?? (member.type === "freelancer" ? 8 : 6)}س`})`
+                                : `Wk ${member.currentWeek ?? 1}/4 (${member.isStopped ? "Stopped" : `${member.weeklyUsed ?? 0}/${member.weeklyLimit ?? (member.type === "freelancer" ? 8 : 6)}h`})`}
                             </span>
                           )}
                         </div>
@@ -806,8 +821,8 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                 </h3>
                 <p className="text-xs text-emerald-700 font-bold">
                   {memberToRenew.type === "freelancer"
-                    ? (isRTL ? "فريلانسر — 30 ساعة" : "Freelancer — 30 hours")
-                    : (isRTL ? "طالب — 25 ساعة" : "Student — 25 hours")}
+                    ? (isRTL ? "فريلانسر — 32 ساعة (8س × 4 أسابيع)" : "Freelancer — 32h (8h × 4 weeks)")
+                    : (isRTL ? "طالب — 24 ساعة (6س × 4 أسابيع)" : "Student — 24h (6h × 4 weeks)")}
                 </p>
               </div>
             </div>
@@ -844,8 +859,8 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
               </p>
               <p>
                 {isRTL
-                  ? `سيتم تجديد حصة العضو لدورة شهرية جديدة برصيد (${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 30 : 25)} ساعة) وتصفير استهلاك الدورة الجديدة فقط مع حفظ السجلات السابقة.`
-                  : `Renew this member to a new monthly cycle with ${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 30 : 25)} hours.`}
+                  ? `سيتم تجديد حصة العضو لدورة شهرية جديدة برصيد (${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 32 : 24)} ساعة) وتصفير استهلاك الدورة الجديدة فقط مع حفظ السجلات السابقة.`
+                  : `Renew this member to a new monthly cycle with ${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 32 : 24)} hours.`}
               </p>
               {memberToRenew.renewalDate && (
                 <p className="text-[11px] text-slate-500 font-mono">
@@ -890,9 +905,9 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                     <span>
                       {isRTL
                         ? !memberToRenew.isRenewalDue
-                          ? `تأكيد التجديد الآن (${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 30 : 25)}س)`
-                          : `تأكيد التجديد (${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 30 : 25)}س)`
-                        : `Confirm Renew (${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 30 : 25)}h)`}
+                          ? `تأكيد التجديد الآن (${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 32 : 24)}س)`
+                          : `تأكيد التجديد (${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 32 : 24)}س)`
+                        : `Confirm Renew (${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 32 : 24)}h)`}
                     </span>
                   </>
                 )}

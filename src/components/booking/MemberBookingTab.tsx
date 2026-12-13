@@ -31,6 +31,35 @@ interface MemberBookingTabProps {
   onApplyNewMember: () => void;
 }
 
+const mergeQuotaIntoMember = (prev: MemberData, q: Record<string, unknown>): MemberData => {
+  const allocated = (q.allocated_hours as number | undefined) ?? prev.monthlyLimit;
+  const used = (q.used_hours as number | undefined) ?? prev.hoursUsed;
+  return {
+    ...prev,
+    hoursUsed: used,
+    monthlyLimit: allocated,
+    hoursRemaining: (q.remaining_hours as number | undefined) ?? Math.max(0, allocated - used),
+    extraHours: (q.extra_hours as number | undefined) ?? prev.extraHours,
+    dueAmount: (q.extra_amount_due as number | undefined) ?? prev.dueAmount,
+    renewalDate: (q.renewal_date as string | undefined) ?? prev.renewalDate,
+    renewalDay: (q.renewal_day as number | undefined) ?? prev.renewalDay,
+    daysUntilRenewal: (q.days_until_renewal as number | undefined) ?? prev.daysUntilRenewal,
+    weeklyLimit: (q.weekly_allocated_hours as number | undefined) ?? prev.weeklyLimit,
+    weeklyUsed: (q.weekly_used_hours as number | undefined) ?? prev.weeklyUsed,
+    weeklyRemaining: (q.weekly_remaining_hours as number | undefined) ?? prev.weeklyRemaining,
+    currentWeek: (q.current_week as number | undefined) ?? prev.currentWeek,
+    totalWeeks: (q.total_weeks as number | undefined) ?? prev.totalWeeks,
+    weekStartDate: (q.week_start_date as string | undefined) ?? prev.weekStartDate,
+    weekEndDate: (q.week_end_date as string | undefined) ?? prev.weekEndDate,
+    daysUntilWeekReset: (q.days_until_week_reset as number | undefined) ?? prev.daysUntilWeekReset,
+    isStopped: (q.is_stopped as boolean | undefined) ?? prev.isStopped,
+    isRenewalDue: (q.is_renewal_due as boolean | undefined) ?? prev.isRenewalDue,
+    weeklyBreakdown: Array.isArray(q.weekly_breakdown)
+      ? (q.weekly_breakdown as MemberData["weeklyBreakdown"])
+      : prev.weeklyBreakdown,
+  };
+};
+
 const getLocalFormattedDate = (offsetDays = 0) => {
   const d = new Date();
   if (offsetDays !== 0) {
@@ -216,20 +245,10 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
         getMemberQuotaApi()
           .then((quotaRes) => {
             if (!isMounted || !quotaRes || !quotaRes.quota) return;
-            const q = quotaRes.quota;
+            const q = quotaRes.quota as Record<string, unknown>;
             setMemberData((prev) => {
               if (!prev) return prev;
-              const updated: MemberData = {
-                ...prev,
-                hoursUsed: q.used_hours ?? prev.hoursUsed,
-                monthlyLimit: q.allocated_hours ?? prev.monthlyLimit,
-                hoursRemaining: q.remaining_hours ?? Math.max(0, (q.allocated_hours ?? prev.monthlyLimit) - (q.used_hours ?? 0)),
-                extraHours: q.extra_hours ?? prev.extraHours,
-                dueAmount: q.extra_amount_due ?? prev.dueAmount,
-                renewalDate: q.renewal_date ?? prev.renewalDate,
-                renewalDay: q.renewal_day ?? prev.renewalDay,
-                daysUntilRenewal: q.days_until_renewal ?? prev.daysUntilRenewal,
-              };
+              const updated = mergeQuotaIntoMember(prev, q);
               void setMemberAuthSession({ member: updated });
               return updated;
             });
@@ -365,20 +384,10 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
       getMemberQuotaApi()
         .then((quotaRes) => {
           if (!quotaRes?.quota) return;
-          const q = quotaRes.quota;
+          const q = quotaRes.quota as Record<string, unknown>;
           setMemberData((prev) => {
             if (!prev) return prev;
-            const updated: MemberData = {
-              ...prev,
-              hoursUsed: q.used_hours ?? prev.hoursUsed,
-              monthlyLimit: q.allocated_hours ?? prev.monthlyLimit,
-              hoursRemaining: q.remaining_hours ?? Math.max(0, (q.allocated_hours ?? prev.monthlyLimit) - (q.used_hours ?? 0)),
-              extraHours: q.extra_hours ?? prev.extraHours,
-              dueAmount: q.extra_amount_due ?? prev.dueAmount,
-              renewalDate: q.renewal_date ?? prev.renewalDate,
-              renewalDay: q.renewal_day ?? prev.renewalDay,
-              daysUntilRenewal: q.days_until_renewal ?? prev.daysUntilRenewal,
-            };
+            const updated = mergeQuotaIntoMember(prev, q);
             void setMemberAuthSession({ member: updated });
             return updated;
           });
@@ -512,15 +521,10 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
         getMemberQuotaApi()
           .then((quotaRes) => {
             if (quotaRes?.quota) {
-              const q = quotaRes.quota;
+              const q = quotaRes.quota as Record<string, unknown>;
               setMemberData((prev) => {
                 if (!prev) return prev;
-                const updated: MemberData = {
-                  ...prev,
-                  hoursUsed: q.used_hours ?? prev.hoursUsed,
-                  monthlyLimit: q.allocated_hours ?? prev.monthlyLimit,
-                  hoursRemaining: q.remaining_hours ?? Math.max(0, (q.allocated_hours ?? prev.monthlyLimit) - (q.used_hours ?? 0)),
-                };
+                const updated = mergeQuotaIntoMember(prev, q);
                 void setMemberAuthSession({ member: updated });
                 return updated;
               });
@@ -615,6 +619,15 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
             renewalDate={memberData?.renewalDate}
             renewalDay={memberData?.renewalDay}
             daysUntilRenewal={memberData?.daysUntilRenewal}
+            weeklyLimit={memberData?.weeklyLimit}
+            weeklyUsed={memberData?.weeklyUsed}
+            weeklyRemaining={memberData?.weeklyRemaining}
+            currentWeek={memberData?.currentWeek}
+            totalWeeks={memberData?.totalWeeks}
+            weekEndDate={memberData?.weekEndDate}
+            daysUntilWeekReset={memberData?.daysUntilWeekReset}
+            isStopped={memberData?.isStopped ?? memberData?.isRenewalDue}
+            weeklyBreakdown={memberData?.weeklyBreakdown}
             memberSubView={memberSubView}
             confirmedBookingsCount={bookings.filter((b) => b.status === "confirmed").length}
             onSelectSubView={setMemberSubView}

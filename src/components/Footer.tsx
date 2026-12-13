@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { Mail, Heart } from "lucide-react";
 import { OFFICIAL_ZEFFY_DONATION_URL } from "@/constants/links";
+import { normalizeCmsMediaUrl } from "@/services/cms";
 
 interface FooterProps {
   onOpenDonation?: (amount?: number) => void;
@@ -59,13 +60,20 @@ export default function Footer({ onOpenDonation }: FooterProps) {
           <div className="max-w-md space-y-4">
             {/* Logo matches Header proportions */}
             <div className="relative h-11 sm:h-12 w-36 sm:w-40 shrink-0">
-              <Image
-                src="/images/logo-footer.png"
-                alt="إديو هب غزة | EduHub Gaza"
-                fill
-                sizes="(max-width: 640px) 144px, 160px"
-                className="object-contain object-start"
-              />
+              {(() => {
+                const footerLogo = normalizeCmsMediaUrl(t.footer.logoUrl) || "/images/logo-footer.png";
+                const isDynamic = !footerLogo.startsWith("/images/");
+                return (
+                  <Image
+                    src={footerLogo}
+                    alt="إديو هب غزة | EduHub Gaza"
+                    fill
+                    sizes="(max-width: 640px) 144px, 160px"
+                    className="object-contain object-start"
+                    unoptimized={isDynamic}
+                  />
+                );
+              })()}
             </div>
 
             {/* About description */}

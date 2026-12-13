@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Apply for Membership | طلب عضوية جديدة",
   description:
-    "Apply for 100% free student (25h/month) or freelancer (30h/month) membership at EduHub Gaza—solar-powered desks, 100 Mbps fiber internet, and quiet study halls. قدّم طلبك للانضمام المجاني إلى إديو هب غزة.",
+    "Apply for 100% free student (6h/week, 24h/month) or freelancer (8h/week, 32h/month) membership at EduHub Gaza—solar-powered desks, 100 Mbps fiber internet, and quiet study halls. قدّم طلبك للانضمام المجاني إلى إديو هب غزة.",
   alternates: {
     canonical: "https://gazaeduhub.com/join",
     languages: {

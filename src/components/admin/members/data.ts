@@ -1,4 +1,7 @@
 import type { MemberAchievementItem } from "@/services/achievements";
+import type { WeeklyBreakdownItem } from "@/services/applications";
+
+export type { WeeklyBreakdownItem };
 
 export type MemberType = "freelancer" | "student";
 
@@ -82,6 +85,13 @@ export interface MemberRecord {
   renewalStatus?: string;
   renewalHours?: number;
   currentMonthYear?: string;
+  weeklyLimit?: number;
+  weeklyUsed?: number;
+  weeklyRemaining?: number;
+  currentWeek?: number;
+  totalWeeks?: number;
+  isStopped?: boolean;
+  weeklyBreakdown?: WeeklyBreakdownItem[];
   history: BookingHistoryItem[];
   registration?: MemberRegistrationDetails;
   achievements?: MemberAchievementItem[];

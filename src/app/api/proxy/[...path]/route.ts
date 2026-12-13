@@ -104,6 +104,9 @@ async function handleProxy(
   const contentType = req.headers.get("content-type");
   if (contentType) forwardHeaders.set("Content-Type", contentType);
 
+  const rangeHeader = req.headers.get("range");
+  if (rangeHeader) forwardHeaders.set("Range", rangeHeader);
+
   const method = req.method;
 
   // Trigger non-blocking keep-alive ping to keep the cloud server warm
@@ -194,6 +197,14 @@ async function handleProxy(
     if (upContentDisposition) {
       resHeaders.set("Content-Disposition", upContentDisposition);
     }
+    const upContentRange = upstreamRes.headers.get("content-range");
+    if (upContentRange) {
+      resHeaders.set("Content-Range", upContentRange);
+    }
+    const upAcceptRanges = upstreamRes.headers.get("accept-ranges");
+    if (upAcceptRanges) {
+      resHeaders.set("Accept-Ranges", upAcceptRanges);
+    }
     resHeaders.set("Content-Length", String(resData.byteLength));
 
     if (
@@ -202,6 +213,12 @@ async function handleProxy(
       upContentType?.startsWith("image/")
     ) {
       resHeaders.set("Cache-Control", "private, max-age=3600");
+    } else if (
+      upstreamRes.ok &&
+      method === "GET" &&
+      pathStr.startsWith("cms/media/")
+    ) {
+      resHeaders.set("Cache-Control", "public, max-age=3600");
     } else {
       resHeaders.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     }

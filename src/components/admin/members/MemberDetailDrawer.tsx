@@ -18,6 +18,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { MemberRecord } from "./data";
+import WeeklyQuotaBreakdown from "@/components/shared/WeeklyQuotaBreakdown";
 
 const MemberResendActivationModal = dynamic(() => import("./MemberResendActivationModal").then((m) => m.MemberResendActivationModal), { ssr: false });
 const MemberWhatsAppModal = dynamic(() => import("./MemberWhatsAppModal").then((m) => m.MemberWhatsAppModal), { ssr: false });
@@ -48,6 +49,7 @@ export default function MemberDetailDrawer({
   const [activationModalOpen, setActivationModalOpen] = useState(false);
   const [whatsAppModalOpen, setWhatsAppModalOpen] = useState(false);
   const [adjustHoursModalOpen, setAdjustHoursModalOpen] = useState(false);
+  const [initialAdjustWeek, setInitialAdjustWeek] = useState<"all" | number>("all");
 
   if (!isOpen || !member) return null;
 
@@ -186,6 +188,19 @@ export default function MemberDetailDrawer({
                 </div>
               )}
 
+              <WeeklyQuotaBreakdown
+                weeks={member.weeklyBreakdown}
+                weeklyLimit={member.weeklyLimit ?? (member.type === "freelancer" ? 8 : 6)}
+                isRTL={isRTL}
+                compact
+                showPolicyNotice
+                perspective="admin"
+                onEditWeek={(weekNum) => {
+                  setInitialAdjustWeek(weekNum);
+                  setAdjustHoursModalOpen(true);
+                }}
+              />
+
               {/* Adjust Hours Quota & Manual Renewal Actions */}
               <div className="pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-medium text-slate-500">
@@ -201,14 +216,17 @@ export default function MemberDetailDrawer({
                       <RefreshCw className="w-3.5 h-3.5" />
                       <span>
                         {isRTL
-                          ? `تجديد الحصة (${member.renewalHours ?? (member.type === "freelancer" ? 30 : 25)}س)`
-                          : `Renew (${member.renewalHours ?? (member.type === "freelancer" ? 30 : 25)}h)`}
+                          ? `تجديد الحصة (${member.renewalHours ?? (member.type === "freelancer" ? 32 : 24)}س)`
+                          : `Renew (${member.renewalHours ?? (member.type === "freelancer" ? 32 : 24)}h)`}
                       </span>
                     </button>
                   )}
                   <button
                     type="button"
-                    onClick={() => setAdjustHoursModalOpen(true)}
+                    onClick={() => {
+                      setInitialAdjustWeek("all");
+                      setAdjustHoursModalOpen(true);
+                    }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 text-xs font-bold border border-slate-200 hover:border-emerald-300 transition-all shadow-2xs cursor-pointer active:scale-95"
                   >
                     <Clock className="w-3.5 h-3.5 text-emerald-600" />
@@ -471,6 +489,9 @@ export default function MemberDetailDrawer({
         memberType={member.type}
         currentLimit={member.hoursLimit}
         currentUsed={member.hoursUsed}
+        weeklyBreakdown={member.weeklyBreakdown}
+        currentWeek={member.currentWeek}
+        initialWeek={initialAdjustWeek}
         isRTL={isRTL}
       />
     </>

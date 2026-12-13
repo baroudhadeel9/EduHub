@@ -130,7 +130,7 @@ export default function HeroOpeningVideo({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [videoSrc]);
 
   const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
 
@@ -151,6 +151,7 @@ export default function HeroOpeningVideo({
           
           {/* HTML5 Video Element with CSS Hardware Sharpness & Color Boost */}
           <video
+            key={videoSrc}
             ref={videoRef}
             src={videoSrc}
             poster="/images/hero-main.jpg"

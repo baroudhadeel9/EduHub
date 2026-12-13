@@ -19,6 +19,7 @@ import {
   MessageSquareText,
   LifeBuoy,
   Sparkles,
+  LayoutTemplate,
 } from "lucide-react";
 
 interface AdminSidebarProps {
@@ -138,6 +139,13 @@ export default function AdminSidebar({
       icon: Sparkles,
       badge: null,
       href: "/admin/events",
+    },
+    {
+      id: "cms",
+      label: isRTL ? "محتوى الصفحة الرئيسية" : "Landing Page CMS",
+      icon: LayoutTemplate,
+      badge: null,
+      href: "/admin/cms",
     },
     {
       id: "sms",

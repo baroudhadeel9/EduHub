@@ -181,7 +181,7 @@ const jsonLd = {
             priceCurrency: "USD",
             itemOffered: {
               "@type": "Service",
-              name: "Student Monthly Study Membership (25 Free Hours)",
+              name: "Student Study Membership (24 Free Hours — 6h/Week)",
               description: "Free desk access, solar electricity, and 100 Mbps internet for university students in Gaza.",
               url: `${SITE_URL}/join`,
             },
@@ -192,7 +192,7 @@ const jsonLd = {
             priceCurrency: "USD",
             itemOffered: {
               "@type": "Service",
-              name: "Freelancer Coworking Membership (30 Free Hours)",
+              name: "Freelancer Coworking Membership (32 Free Hours — 8h/Week)",
               description: "Free high-speed internet and quiet workspace for remote workers and freelancers in Gaza.",
               url: `${SITE_URL}/join`,
             },

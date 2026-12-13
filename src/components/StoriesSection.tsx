@@ -11,6 +11,8 @@ export default function StoriesSection() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
+  const safeIndex = items.length > 0 ? Math.min(activeIndex, items.length - 1) : 0;
+
   // Auto-play timer (cycles every 7 seconds, pauses on hover or hidden tab)
   useEffect(() => {
     if (isPaused || items.length <= 1) return;
@@ -21,6 +23,10 @@ export default function StoriesSection() {
     return () => clearInterval(interval);
   }, [isPaused, items.length]);
 
+  if (!items || items.length === 0) {
+    return null;
+  }
+
   const handleNext = () => {
     setActiveIndex((prev) => (prev + 1) % items.length);
   };
@@ -29,7 +35,8 @@ export default function StoriesSection() {
     setActiveIndex((prev) => (prev - 1 + items.length) % items.length);
   };
 
-  const current = items[activeIndex] || items[0];
+  const current = items[safeIndex] || items[0];
+  const isDynamicSrc = (src?: string) => Boolean(src && !src.startsWith("/images/"));
 
   // RTL-aware arrow buttons
   const NextIcon = dir === "rtl" ? ChevronLeft : ChevronRight;
@@ -69,7 +76,7 @@ export default function StoriesSection() {
           <div className="flex items-center gap-3 shrink-0">
             {/* Slide Index Counter */}
             <span className="text-sm font-mono font-bold text-slate-600 px-3 py-1.5 rounded-xl bg-white border border-slate-200 shadow-2xs">
-              0{activeIndex + 1} <span className="text-slate-300">/</span> 0{items.length}
+              {String(safeIndex + 1).padStart(2, "0")} <span className="text-slate-300">/</span> {String(items.length).padStart(2, "0")}
             </span>
 
             {/* Prev Button */}
@@ -101,16 +108,17 @@ export default function StoriesSection() {
           className="relative bg-white rounded-3xl border border-slate-200/90 shadow-md hover:shadow-xl transition-shadow duration-500 overflow-hidden"
         >
           <div
-            key={activeIndex}
+            key={safeIndex}
             className="animate-slide-in grid grid-cols-1 lg:grid-cols-12 items-stretch"
           >
             {/* Student Photo Column (5 cols on lg) */}
             <div className="lg:col-span-5 relative w-full h-72 sm:h-96 lg:h-auto min-h-[320px] lg:min-h-[440px] bg-slate-100 overflow-hidden">
               <Image
-                src={current.avatar}
+                src={current.avatar || "/images/hero-main.jpg"}
                 alt={current.name}
                 fill
                 sizes="(max-width: 1024px) 100vw, 40vw"
+                unoptimized={isDynamicSrc(current.avatar)}
                 className="object-cover object-top"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-brand-navy/60 via-transparent to-transparent flex items-end p-5 lg:hidden">
@@ -164,7 +172,7 @@ export default function StoriesSection() {
         {/* Thumbnail Selector Tabs (Pills) */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">
           {items.map((item, idx) => {
-            const isActive = activeIndex === idx;
+            const isActive = safeIndex === idx;
             return (
               <button
                 key={idx}
@@ -183,10 +191,11 @@ export default function StoriesSection() {
                   }`}
                 >
                   <Image
-                    src={item.avatar}
+                    src={item.avatar || "/images/hero-main.jpg"}
                     alt={item.name}
                     fill
                     sizes="48px"
+                    unoptimized={isDynamicSrc(item.avatar)}
                     className="object-cover object-top"
                   />
                 </div>

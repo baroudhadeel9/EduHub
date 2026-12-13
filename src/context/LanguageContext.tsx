@@ -11,13 +11,20 @@ import React, {
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Locale, Translation, translations, defaultLocale } from "../locales";
+import {
+  CmsLandingPayload,
+  getPublicCmsLandingApi,
+  mergeCmsIntoTranslation,
+} from "../services/cms";
 
 interface LanguageContextType {
   locale: Locale;
   dir: "rtl" | "ltr";
   t: Translation;
+  cmsPayload: CmsLandingPayload | null;
   setLocale: (locale: Locale) => void;
   toggleLocale: () => void;
+  setPreviewCmsPayload: (payload: CmsLandingPayload | null) => void;
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
@@ -85,7 +92,23 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   const dir: "rtl" | "ltr" = locale === "ar" ? "rtl" : "ltr";
   const isAdminRoute = pathname === "/admin" || Boolean(pathname?.startsWith("/admin/"));
+  const isPreviewRoute = pathname === "/admin/cms/preview";
   const [adminDicts, setAdminDicts] = useState<Partial<Record<Locale, Record<string, unknown>>>>({});
+  const [publishedCmsPayload, setPublishedCmsPayload] = useState<CmsLandingPayload | null>(null);
+  const [previewCmsPayload, setPreviewCmsPayload] = useState<CmsLandingPayload | null>(null);
+
+  useEffect(() => {
+    if (isAdminRoute && !isPreviewRoute) return;
+    let active = true;
+    getPublicCmsLandingApi().then((payload) => {
+      if (active && payload) {
+        setPublishedCmsPayload(payload);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAdminRoute, isPreviewRoute]);
 
   useEffect(() => {
     if (!isAdminRoute || adminDicts[locale]) return;
@@ -106,14 +129,14 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isAdminRoute, locale, adminDicts]);
 
+  const activeCmsPayload = isPreviewRoute && previewCmsPayload ? previewCmsPayload : publishedCmsPayload;
   const baseT = translations[locale];
-  const t = useMemo<Translation>(
-    () =>
-      isAdminRoute && adminDicts[locale]
-        ? { ...baseT, admin: adminDicts[locale] }
-        : baseT,
-    [baseT, isAdminRoute, adminDicts, locale]
-  );
+  const t = useMemo<Translation>(() => {
+    const mergedCms = mergeCmsIntoTranslation(baseT, activeCmsPayload, locale);
+    return isAdminRoute && adminDicts[locale]
+      ? { ...mergedCms, admin: adminDicts[locale] }
+      : mergedCms;
+  }, [baseT, activeCmsPayload, locale, isAdminRoute, adminDicts]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -121,8 +144,16 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   }, [locale, dir]);
 
   const value = useMemo<LanguageContextType>(
-    () => ({ locale, dir, t, setLocale, toggleLocale }),
-    [locale, dir, t, setLocale, toggleLocale]
+    () => ({
+      locale,
+      dir,
+      t,
+      cmsPayload: activeCmsPayload,
+      setLocale,
+      toggleLocale,
+      setPreviewCmsPayload,
+    }),
+    [locale, dir, t, activeCmsPayload, setLocale, toggleLocale]
   );
 
   return (

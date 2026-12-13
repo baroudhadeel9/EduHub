@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { Heart, Menu, X, CalendarCheck, UserPlus, LogIn } from "lucide-react";
 import { OFFICIAL_ZEFFY_DONATION_URL } from "@/constants/links";
+import { normalizeCmsMediaUrl } from "@/services/cms";
 
 interface NavbarProps {
   onOpenBooking: () => void;
@@ -101,14 +102,21 @@ export default function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
               aria-label="EduHub Gaza | إديو هب غزة"
             >
               <div className="relative h-11 sm:h-12 w-36 sm:w-40 shrink-0 transition-transform group-hover:scale-105">
-                <Image
-                  src="/images/logo.png"
-                  alt="إديو هب غزة | EduHub Gaza"
-                  fill
-                  sizes="(max-width: 640px) 144px, 160px"
-                  className="object-contain object-start"
-                  priority
-                />
+                {(() => {
+                  const navLogo = normalizeCmsMediaUrl(t.nav.logoUrl) || "/images/logo.png";
+                  const isDynamic = !navLogo.startsWith("/images/");
+                  return (
+                    <Image
+                      src={navLogo}
+                      alt="إديو هب غزة | EduHub Gaza"
+                      fill
+                      sizes="(max-width: 640px) 144px, 160px"
+                      className="object-contain object-start"
+                      unoptimized={isDynamic}
+                      priority
+                    />
+                  );
+                })()}
               </div>
             </a>
           </div>
@@ -185,7 +193,7 @@ export default function Navbar({ onOpenBooking, onOpenDonation }: NavbarProps) {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 xl:px-3.5 xl:py-2 rounded-xl text-xs xl:text-sm font-bold text-slate-700 hover:text-emerald-800 bg-slate-100 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 shadow-2xs transition-all active:scale-95 cursor-pointer whitespace-nowrap focus-visible:ring-2 focus-visible:ring-emerald-500"
             >
               <LogIn className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-              <span>{locale === "ar" ? "دخول الأعضاء" : "Member Login"}</span>
+              <span>{t.nav.login || (locale === "ar" ? "دخول الأعضاء" : "Member Login")}</span>
             </Link>
 
             {/* Donate Now Button (Primary Emerald High-converting CTA) */}

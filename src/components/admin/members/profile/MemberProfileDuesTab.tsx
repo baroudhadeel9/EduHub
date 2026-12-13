@@ -3,12 +3,13 @@
 import React from "react";
 import { AlertCircle, Clock } from "lucide-react";
 import { MemberRecord } from "@/components/admin/members/data";
+import WeeklyQuotaBreakdown from "@/components/shared/WeeklyQuotaBreakdown";
 
 interface MemberProfileDuesTabProps {
   member: MemberRecord;
   percentage: number;
   isRTL: boolean;
-  onOpenAdjustHours?: () => void;
+  onOpenAdjustHours?: (weekNumber?: "all" | number) => void;
 }
 
 export default function MemberProfileDuesTab({
@@ -27,7 +28,7 @@ export default function MemberProfileDuesTab({
           {onOpenAdjustHours && (
             <button
               type="button"
-              onClick={onOpenAdjustHours}
+              onClick={() => onOpenAdjustHours("all")}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-2xs active:scale-95 cursor-pointer"
             >
               <Clock className="w-3.5 h-3.5" />
@@ -45,7 +46,7 @@ export default function MemberProfileDuesTab({
               {member.hoursLimit} {isRTL ? "ساعة" : "hours"}
             </div>
             <span className="text-[11px] text-slate-400">
-              {member.type === "freelancer" ? "35 ساعة للمستقلين" : "25 ساعة للطلاب"}
+              {member.type === "freelancer" ? "32 ساعة للمستقلين (8س/أسبوع)" : "24 ساعة للطلاب (6س/أسبوع)"}
             </span>
           </div>
 
@@ -74,12 +75,22 @@ export default function MemberProfileDuesTab({
           </div>
         </div>
 
+        <WeeklyQuotaBreakdown
+          weeks={member.weeklyBreakdown}
+          weeklyLimit={member.weeklyLimit ?? (member.type === "freelancer" ? 8 : 6)}
+          isRTL={isRTL}
+          compact={false}
+          showPolicyNotice={false}
+          perspective="admin"
+          onEditWeek={onOpenAdjustHours ? (w) => onOpenAdjustHours(w) : undefined}
+        />
+
         <div className="p-4 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900 leading-relaxed flex items-start gap-2.5">
           <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <span>
             {isRTL
-              ? "وفق لائحة تشغيل إديو هب غزة، تُمنح الساعات الأساسية مجاناً بالكامل. في حال تجاوز العضو للحصة المعتمدة ورغب بساعات إضافية لدواعي تسليم مشاريع عاجلة، يتم فرض رسم رمزي قدره 2 شيكل لكل ساعة لدعم تكاليف السولار وصيانة المنظومة."
-              : "Core hours are 100% free. Any extra hours requested beyond monthly allocation for critical project delivery cost 2 NIS / hour to offset generator fuel."}
+              ? `وفق لائحة تشغيل إديو هب غزة، الحصة المجانية ${member.type === "freelancer" ? "للمستقل هي 8 ساعات أسبوعياً (32 ساعة / 4 أسابيع)" : "للطالب هي 6 ساعات فقط أسبوعياً (24 ساعة / 4 أسابيع)"} مع تجدد أسبوعي تلقائي دون ترحيل المتبقي، وأي استهلاك إضافي يتجاوز الحد الأسبوعي يُحتسب كمستحقات مالية بقيمة 2 شيكل لكل ساعة.`
+              : `Core hours allowance is ${member.type === "freelancer" ? "8 hours/week (32h / 4 weeks) for freelancers" : "6 hours/week (24h / 4 weeks) for students"} with automatic weekly resets and no carryover. Any extra hours beyond the weekly allowance are billed as dues at 2 NIS/hour.`}
           </span>
         </div>
       </div>

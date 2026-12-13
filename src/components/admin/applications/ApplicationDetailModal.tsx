@@ -466,7 +466,7 @@ export default function ApplicationDetailModal({
                   {isStudent ? "🎓 طالب/ة جامعـي" : "💼 فريلانسر / مهني حر"}
                 </span>
                 <span className="text-xs text-slate-500 font-semibold">
-                  {isStudent ? "الحصة: 25 ساعة/شهر" : "الحصة: 35 ساعة/شهر"}
+                  {isStudent ? "الحصة: 6 س/أسبوع (24 س/شهر)" : "الحصة: 8 س/أسبوع (32 س/شهر)"}
                 </span>
               </div>
 

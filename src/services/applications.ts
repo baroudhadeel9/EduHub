@@ -504,6 +504,19 @@ export interface MemberBookingItem {
   };
 }
 
+export interface WeeklyBreakdownItem {
+  week_number: number;
+  start_date: string;
+  end_date: string;
+  end_date_inclusive: string;
+  allocated_hours: number;
+  used_hours: number;
+  remaining_hours: number;
+  extra_hours: number;
+  extra_amount_due: number;
+  status: "upcoming" | "active" | "completed" | "stopped";
+}
+
 export interface MemberData {
   id: string;
   name: string;
@@ -522,6 +535,17 @@ export interface MemberData {
   daysUntilRenewal?: number;
   cycleStartDate?: string;
   cycleEndDate?: string;
+  weeklyLimit?: number;
+  weeklyUsed?: number;
+  weeklyRemaining?: number;
+  currentWeek?: number;
+  totalWeeks?: number;
+  weekStartDate?: string;
+  weekEndDate?: string;
+  daysUntilWeekReset?: number;
+  isStopped?: boolean;
+  isRenewalDue?: boolean;
+  weeklyBreakdown?: WeeklyBreakdownItem[];
   bookings: MemberBookingItem[];
 }
 
@@ -973,6 +997,7 @@ export interface UpdateMemberQuotaPayload {
   allocated_hours?: number;
   used_hours?: number;
   hours?: number;
+  week_number?: number;
   notes?: string;
 }
 
@@ -987,6 +1012,8 @@ export interface UpdateMemberQuotaResponse {
     extra_hours: number;
     remaining_hours: number;
     extra_amount_due: number;
+    weekly_allocated_hours?: number;
+    weekly_breakdown?: WeeklyBreakdownItem[];
     percentage: number;
   };
 }

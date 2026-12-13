@@ -210,7 +210,9 @@ export default function HeroSection({ onOpenBooking, onOpenDonation }: HeroSecti
               isRTL ? "anim-image-slow-rtl" : "anim-image-slow-ltr"
             }`}
           >
-            <HeroOpeningVideo videoSrc="/videos/opening-day.mp4" />
+            <HeroOpeningVideo
+              videoSrc={t.hero.videoSrc || "/videos/opening-day.mp4"}
+            />
           </div>
         </div>
 
