@@ -1099,6 +1099,56 @@ export async function renewMemberQuotaApi(
   return result;
 }
 
+export interface RenewMembersBulkResponse {
+  success: boolean;
+  message: string;
+  renewed_count: number;
+  skipped_count: number;
+  renewed: Array<{
+    member_id: number;
+    name: string;
+    month_year: string;
+    allocated_hours: number;
+  }>;
+  skipped: Array<{
+    member_id: number;
+    name?: string;
+    code: string;
+    message: string;
+  }>;
+}
+
+/**
+ * Bulk-renew monthly quotas manually upon Admin approval (never automatic).
+ */
+export async function renewMembersBulkApi(
+  memberIds: Array<string | number>,
+  options?: { force?: boolean }
+): Promise<RenewMembersBulkResponse> {
+  const numericIds = Array.from(
+    new Set(memberIds.map((id) => Number(id)).filter((id) => Number.isFinite(id) && id > 0))
+  );
+
+  const response = await fetch(`${API_BASE_URL}/admin/members/quotas/renew`, {
+    method: "POST",
+    headers: getAdminHeaders({
+      "Content-Type": "application/json",
+    }),
+    body: JSON.stringify({
+      member_ids: numericIds,
+      force: Boolean(options?.force),
+    }),
+  });
+
+  const result = await safeJsonParse<RenewMembersBulkResponse>(response);
+  if (!response.ok || !result || !result.success) {
+    throw new Error(
+      result?.message || extractErrorMessage(result, response, "تعذر تجديد حصص الأعضاء المحددين.")
+    );
+  }
+  return result;
+}
+
 /**
  * Resend password setup / activation link for a member (Admin only)
  */

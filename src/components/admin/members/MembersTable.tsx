@@ -17,7 +17,7 @@ import {
   Menu,
 } from "lucide-react";
 import { MemberRecord, MemberType, MemberStatus } from "./data";
-import { getAdminMembersApi, updateAdminMemberApi, deleteAdminMemberApi, renewMemberQuotaApi } from "@/services/applications";
+import { getAdminMembersApi, updateAdminMemberApi, deleteAdminMemberApi, renewMemberQuotaApi, renewMembersBulkApi } from "@/services/applications";
 import { Trash2, AlertTriangle, AlertCircle, Loader2, RefreshCw } from "lucide-react";
 
 const MemberDetailDrawer = dynamic(() => import("./MemberDetailDrawer"), { ssr: false });
@@ -46,6 +46,10 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
   const [renewing, setRenewing] = useState(false);
   const [renewModalError, setRenewModalError] = useState<string | null>(null);
   const [renewalFeedback, setRenewalFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [bulkRenewOpen, setBulkRenewOpen] = useState(false);
+  const [bulkRenewAllActive, setBulkRenewAllActive] = useState(false);
+  const [bulkRenewing, setBulkRenewing] = useState(false);
+  const [bulkRenewError, setBulkRenewError] = useState<string | null>(null);
 
   const handleConfirmRenewQuota = async () => {
     if (!memberToRenew || renewing) return;
@@ -220,6 +224,51 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
   ).length;
   const freelancerCount = members.filter((mem) => mem.type === "freelancer").length;
   const studentCount = members.filter((mem) => mem.type === "student").length;
+  const dueActiveMembers = useMemo(
+    () => members.filter((mem) => mem.status !== "suspended" && mem.isRenewalDue),
+    [members]
+  );
+  const activeEligibleMembers = useMemo(
+    () => members.filter((mem) => mem.status !== "suspended"),
+    [members]
+  );
+
+  const handleConfirmBulkRenew = async () => {
+    if (bulkRenewing) return;
+    const targets = bulkRenewAllActive || dueActiveMembers.length === 0
+      ? activeEligibleMembers
+      : dueActiveMembers;
+    if (targets.length === 0) return;
+
+    setBulkRenewing(true);
+    setBulkRenewError(null);
+    setRenewalFeedback(null);
+
+    try {
+      const res = await renewMembersBulkApi(
+        targets.map((mem) => mem.id),
+        { force: bulkRenewAllActive }
+      );
+      setRenewalFeedback({
+        type: "success",
+        message:
+          res.message ||
+          (isRTL
+            ? `تم تجديد حصص ${res.renewed_count} عضو بنجاح للشهر الجديد.`
+            : `Renewed ${res.renewed_count} members for the new cycle.`),
+      });
+      setBulkRenewOpen(false);
+      await loadMembers();
+      setTimeout(() => setRenewalFeedback(null), 6000);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "";
+      setBulkRenewError(
+        msg || (isRTL ? "تعذر تنفيذ التجديد الجماعي." : "Failed to bulk renew quotas.")
+      );
+    } finally {
+      setBulkRenewing(false);
+    }
+  };
 
   const filters = [
     { id: "all", label: m?.filterAll || (isRTL ? "الكل" : "All") },
@@ -361,27 +410,56 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
   return (
     <div className="space-y-5">
       {/* ── Page Header ── */}
-      <div className="flex items-center gap-3">
-        {onOpenMobileMenu && (
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          {onOpenMobileMenu && (
+            <button
+              type="button"
+              onClick={onOpenMobileMenu}
+              className="p-2 sm:p-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 shadow-2xs lg:hidden cursor-pointer shrink-0"
+              aria-label="Open Sidebar Menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+          )}
+          <div className="space-y-1">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              {m?.title || (isRTL ? "دليل الأعضاء المشتركين" : "Members Directory")}
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500">
+              {isRTL
+                ? "إدارة وتتبع الأعضاء المعتمدين، الحصص الشهرية، وسجلات الحضور والحجوزات."
+                : "Manage registered members, monthly quotas, and booking records."}
+            </p>
+          </div>
+        </div>
+
+        {activeEligibleMembers.length > 0 && (
           <button
             type="button"
-            onClick={onOpenMobileMenu}
-            className="p-2 sm:p-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 shadow-2xs lg:hidden cursor-pointer shrink-0"
-            aria-label="Open Sidebar Menu"
+            onClick={() => {
+              setBulkRenewError(null);
+              setBulkRenewAllActive(dueActiveMembers.length === 0);
+              setBulkRenewOpen(true);
+            }}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold shadow-2xs transition-all cursor-pointer shrink-0 ${
+              dueActiveMembers.length > 0
+                ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                : "bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
+            }`}
           >
-            <Menu className="w-5 h-5" />
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>
+              {dueActiveMembers.length > 0
+                ? isRTL
+                  ? `تجديد الشهر للمستحقين (${dueActiveMembers.length})`
+                  : `Renew Due Members (${dueActiveMembers.length})`
+                : isRTL
+                ? "تجديد جماعي يدوي"
+                : "Manual Bulk Renew"}
+            </span>
           </button>
         )}
-        <div className="space-y-1">
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            {m?.title || (isRTL ? "دليل الأعضاء المشتركين" : "Members Directory")}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500">
-            {isRTL
-              ? "إدارة وتتبع الأعضاء المعتمدين، الحصص الشهرية، وسجلات الحضور والحجوزات."
-              : "Manage registered members, monthly quotas, and booking records."}
-          </p>
-        </div>
       </div>
 
       {/* ── 4 Summary Stat Cards (Clean & Quiet) ── */}
@@ -908,6 +986,99 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                           ? `تأكيد التجديد الآن (${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 32 : 24)}س)`
                           : `تأكيد التجديد (${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 32 : 24)}س)`
                         : `Confirm Renew (${memberToRenew.renewalHours ?? (memberToRenew.type === "freelancer" ? 32 : 24)}h)`}
+                    </span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Manual Bulk Monthly Renewal Modal ── */}
+      {bulkRenewOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl border border-slate-200 animate-in zoom-in-95">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <RefreshCw className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base sm:text-lg font-black text-slate-900">
+                  {isRTL ? "تجديد جماعي يدوي للشهر" : "Manual Bulk Monthly Renewal"}
+                </h3>
+                <p className="text-xs text-slate-500 font-semibold">
+                  {isRTL
+                    ? "يفتح شهراً جديداً (24س للطالب / 32س للمستقل) ويتوقف تلقائياً بنهايته حتى موافقتك."
+                    : "Starts a full new month (24h student / 32h freelancer) with manual-only next renewal."}
+                </p>
+              </div>
+            </div>
+
+            {bulkRenewError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{bulkRenewError}</span>
+              </div>
+            )}
+
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3 text-xs text-slate-700">
+              <div className="flex items-center justify-between font-bold">
+                <span>{isRTL ? "الأعضاء المستحقون الآن:" : "Members due now:"}</span>
+                <span className="text-emerald-700">{dueActiveMembers.length}</span>
+              </div>
+              <div className="flex items-center justify-between font-bold">
+                <span>{isRTL ? "إجمالي الأعضاء النشطين:" : "Total active members:"}</span>
+                <span className="text-slate-900">{activeEligibleMembers.length}</span>
+              </div>
+
+              {dueActiveMembers.length > 0 && (
+                <label className="flex items-start gap-2 pt-2 border-t border-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={bulkRenewAllActive}
+                    onChange={(e) => setBulkRenewAllActive(e.target.checked)}
+                    className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span className="leading-relaxed">
+                    {isRTL
+                      ? "تضمين الأعضاء النشطين الذين لم ينتهِ شهرهم بعد (تجديد مبكر للجميع من اليوم)"
+                      : "Include active members whose current month has not ended yet (early renew all from today)"}
+                  </span>
+                </label>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={bulkRenewing}
+                onClick={() => {
+                  setBulkRenewOpen(false);
+                  setBulkRenewError(null);
+                }}
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-50"
+              >
+                {isRTL ? "إلغاء" : "Cancel"}
+              </button>
+              <button
+                type="button"
+                disabled={bulkRenewing}
+                onClick={handleConfirmBulkRenew}
+                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                {bulkRenewing ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>{isRTL ? "جاري التجديد..." : "Renewing..."}</span>
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="w-4 h-4" />
+                    <span>
+                      {isRTL
+                        ? `تجديد (${bulkRenewAllActive || dueActiveMembers.length === 0 ? activeEligibleMembers.length : dueActiveMembers.length})`
+                        : `Renew (${bulkRenewAllActive || dueActiveMembers.length === 0 ? activeEligibleMembers.length : dueActiveMembers.length})`}
                     </span>
                   </>
                 )}
