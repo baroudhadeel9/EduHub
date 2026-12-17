@@ -73,6 +73,7 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                   hoursUsed: updated.used_hours,
                   remainingHours: updated.remaining_hours,
                   extraHours: updated.extra_hours,
+                  dueAmount: updated.extra_amount_due ?? mem.dueAmount,
                   renewalDate: updated.renewal_date,
                   isRenewalDue: false,
                   renewalStatus: updated.renewal_status ?? "active",
