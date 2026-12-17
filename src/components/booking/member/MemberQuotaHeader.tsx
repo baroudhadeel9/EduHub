@@ -30,6 +30,7 @@ interface MemberQuotaHeaderProps {
   daysUntilWeekReset?: number;
   isStopped?: boolean;
   isDuesLocked?: boolean;
+  isDuesOverride?: boolean;
   hasUnpaidDues?: boolean;
   extraHours?: number;
   dueAmount?: number;
@@ -63,7 +64,7 @@ export default function MemberQuotaHeader({
   daysUntilWeekReset,
   isStopped,
   isDuesLocked,
-  hasUnpaidDues,
+  isDuesOverride,
   extraHours,
   dueAmount,
   paymentInstructions,
@@ -218,17 +219,16 @@ export default function MemberQuotaHeader({
               perspective="member"
             />
 
-            {(hasUnpaidDues || (dueAmount ?? 0) > 0 || isDuesLocked) && (
-              <MemberDuesPaymentBanner
-                dueAmount={dueAmount ?? 0}
-                extraHours={extraHours ?? 0}
-                isDuesLocked={Boolean(isDuesLocked)}
-                paymentInstructions={paymentInstructions}
-                latestPaymentProof={latestPaymentProof}
-                isRTL={isRTL}
-                onProofUploaded={onPaymentProofUploaded}
-              />
-            )}
+            <MemberDuesPaymentBanner
+              dueAmount={dueAmount ?? 0}
+              extraHours={extraHours ?? 0}
+              isDuesLocked={Boolean(isDuesLocked)}
+              isDuesOverride={Boolean(isDuesOverride)}
+              paymentInstructions={paymentInstructions}
+              latestPaymentProof={latestPaymentProof}
+              isRTL={isRTL}
+              onProofUploaded={onPaymentProofUploaded}
+            />
           </div>
         );
       })()}

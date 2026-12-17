@@ -54,6 +54,7 @@ const mergeQuotaIntoMember = (prev: MemberData, q: Record<string, unknown>): Mem
     daysUntilWeekReset: (q.days_until_week_reset as number | undefined) ?? prev.daysUntilWeekReset,
     isStopped: (q.is_stopped as boolean | undefined) ?? prev.isStopped,
     isDuesLocked: (q.is_dues_locked as boolean | undefined) ?? prev.isDuesLocked,
+    isDuesOverride: (q.is_dues_override as boolean | undefined) ?? prev.isDuesOverride,
     hasUnpaidDues: (q.has_unpaid_dues as boolean | undefined) ?? prev.hasUnpaidDues,
     isRenewalDue: (q.is_renewal_due as boolean | undefined) ?? prev.isRenewalDue,
     weeklyBreakdown: Array.isArray(q.weekly_breakdown)
@@ -200,9 +201,12 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
     let isMounted = true;
     Promise.resolve().then(() => {
       if (!isMounted) return;
-      const today = getLocalFormattedDate(0);
-      setTodayStr(today);
-      setBookingDate(today);
+      const nowLocal = new Date();
+      // Friday (5) is official hub day off: default initial booking date directly to Saturday (+1 day)
+      const defaultOffset = nowLocal.getDay() === 5 ? 1 : 0;
+      const initialDate = getLocalFormattedDate(defaultOffset);
+      setTodayStr(initialDate);
+      setBookingDate(initialDate);
 
       // ── Restore active member session on page refresh (F5) via HttpOnly cookie + metadata ──
       const session = getMemberAuthSession();
@@ -287,14 +291,20 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
 
         // 1. Sync server-calculated booking window limits & notice
         if (res.booking_window) {
-          if (res.booking_window.min_date) setTodayStr(res.booking_window.min_date);
+          if (res.booking_window.min_date) {
+            setTodayStr(res.booking_window.min_date);
+            if (bookingDate < res.booking_window.min_date) {
+              setBookingDate(res.booking_window.min_date);
+              return;
+            }
+          }
           if (res.booking_window.max_date) setMaxBookingDateStr(res.booking_window.max_date);
           if (res.booking_window.message) setWindowNotice(res.booking_window.message);
           if (res.booking_window.is_friday) {
             setBookingError(
               isRTL
-                ? "عذراً، يوم الجمعة عطلة رسمية في مركز EduHub والمقر مغلق. الحجوزات متاحة من السبت إلى الخميس."
-                : "Friday is the official weekly day-off."
+                ? "عذراً، يوم الجمعة عطلة رسمية في مركز EduHub والمقر مغلق. يمكنك الحجز مباشرة ليوم السبت أو أي يوم من السبت إلى الخميس."
+                : "Friday is the official weekly day-off. You can book for Saturday or any day Saturday–Thursday."
             );
             setAvailableRooms([]);
             return;
@@ -635,6 +645,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
             daysUntilWeekReset={memberData?.daysUntilWeekReset}
             isStopped={memberData?.isStopped ?? memberData?.isRenewalDue}
             isDuesLocked={memberData?.isDuesLocked}
+            isDuesOverride={memberData?.isDuesOverride}
             hasUnpaidDues={memberData?.hasUnpaidDues}
             extraHours={memberData?.extraHours}
             dueAmount={memberData?.dueAmount}
@@ -692,6 +703,10 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
               bookingError={bookingError}
               bookingSuccess={bookingSuccess}
               bookingWarning={bookingWarning}
+              isDuesLocked={memberData?.isDuesLocked}
+              isDuesOverride={memberData?.isDuesOverride}
+              dueAmount={memberData?.dueAmount}
+              weeklyBreakdown={memberData?.weeklyBreakdown}
               onSubmit={handleMemberBookingSubmit}
               isRTL={isRTL}
               bp={bp}

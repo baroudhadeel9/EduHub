@@ -12,6 +12,7 @@ import {
   updateAdminMemberApi,
   sendSingleSmsApi,
 } from "@/services/applications";
+import { settleMemberDuesApi, toggleMemberDuesUnlockApi } from "@/services/dues";
 import {
   createAdminMemberAchievementApi,
   deleteAdminMemberAchievementApi,
@@ -107,6 +108,8 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
             currentWeek: Number(details.current_week ?? 1),
             totalWeeks: Number(details.total_weeks ?? 4),
             isStopped: Boolean(details.is_stopped ?? details.is_renewal_due),
+            isDuesLocked: Boolean(details.is_dues_locked),
+            isDuesOverride: Boolean(details.is_dues_override),
             weeklyBreakdown: Array.isArray(details.weekly_breakdown) ? details.weekly_breakdown : undefined,
             registration: details.registration || undefined,
             achievements: details.achievements || [],
@@ -136,6 +139,8 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
               currentWeek: Number(rawFound.current_week ?? 1),
               totalWeeks: Number(rawFound.total_weeks ?? 4),
               isStopped: Boolean(rawFound.is_stopped ?? rawFound.is_renewal_due),
+              isDuesLocked: Boolean(rawFound.is_dues_locked),
+              isDuesOverride: Boolean(rawFound.is_dues_override),
               weeklyBreakdown: Array.isArray(rawFound.weekly_breakdown) ? rawFound.weekly_breakdown : undefined,
               achievements: (rawFound.achievements as MemberRecord["achievements"]) || [],
               achievementsCount: Number(rawFound.achievementsCount ?? ((rawFound.achievements as unknown[])?.length ?? 0)),
@@ -354,9 +359,25 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
     }
   };
 
-  const handleSettleDues = () => {
-    setDueSettled(true);
-    setMember((prev) => (prev ? { ...prev, dueAmount: 0, extraHours: 0 } : prev));
+  const handleSettleDues = async () => {
+    if (!member) return;
+    try {
+      await settleMemberDuesApi(member.id, { amount: member.dueAmount });
+      setDueSettled(true);
+      setMember((prev) =>
+        prev
+          ? {
+              ...prev,
+              dueAmount: 0,
+              extraHours: 0,
+              isDuesLocked: false,
+              isDuesOverride: false,
+            }
+          : prev
+      );
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "تعذر تسوية المستحقات.");
+    }
   };
 
   return (
@@ -792,6 +813,19 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
               onOpenAdjustHours={(weekNum = "all") => {
                 setInitialAdjustWeek(weekNum);
                 setAdjustHoursModalOpen(true);
+              }}
+              onToggleDuesUnlock={async (shouldUnlock) => {
+                const res = await toggleMemberDuesUnlockApi(member.id, shouldUnlock);
+                setMember((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        isDuesLocked: Boolean(res.data?.is_dues_locked),
+                        isDuesOverride: Boolean(res.data?.is_dues_override),
+                        weeklyRemaining: res.data?.weekly_remaining_hours ?? prev.weeklyRemaining,
+                      }
+                    : prev
+                );
               }}
             />
           )}

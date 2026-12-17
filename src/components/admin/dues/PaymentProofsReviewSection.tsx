@@ -39,6 +39,8 @@ export default function PaymentProofsReviewSection({
   const [adminNote, setAdminNote] = useState("");
   const [submitting, setSubmitting] = useState<"approve" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [imgError, setImgError] = useState(false);
+  const [imgRetryKey, setImgRetryKey] = useState(0);
 
   const activeProof = externalSelectedProof ?? selectedProof;
 
@@ -47,6 +49,7 @@ export default function PaymentProofsReviewSection({
     setSelectedProof(null);
     setAdminNote("");
     setError(null);
+    setImgError(false);
     onClearExternalSelected?.();
   };
 
@@ -151,6 +154,8 @@ export default function PaymentProofsReviewSection({
                     onClick={() => {
                       setError(null);
                       setAdminNote("");
+                      setImgError(false);
+                      setImgRetryKey((k) => k + 1);
                       setSelectedProof(proof);
                     }}
                     className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs cursor-pointer transition-all"
@@ -254,13 +259,33 @@ export default function PaymentProofsReviewSection({
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
-              <div className="max-h-72 overflow-auto flex items-center justify-center p-2 bg-slate-900/5">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={activeProof.image_url}
-                  alt="Payment receipt"
-                  className="max-h-64 w-auto rounded-lg object-contain shadow-xs"
-                />
+              <div className="max-h-72 overflow-auto flex flex-col items-center justify-center p-2 bg-slate-900/5 min-h-[120px]">
+                {imgError ? (
+                  <div className="p-4 text-center space-y-2">
+                    <p className="text-xs font-bold text-rose-700">
+                      {isRTL ? "تعذر عرض صورة الإشعار مباشرة." : "Could not load receipt preview."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setImgError(false);
+                        setImgRetryKey((k) => k + 1);
+                      }}
+                      className="px-3 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      {isRTL ? "إعادة تحميل الصورة" : "Retry Image"}
+                    </button>
+                  </div>
+                ) : (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    key={`${activeProof.id}-${imgRetryKey}`}
+                    src={activeProof.image_url}
+                    alt="Payment receipt"
+                    onError={() => setImgError(true)}
+                    className="max-h-64 w-auto rounded-lg object-contain shadow-xs"
+                  />
+                )}
               </div>
             </div>
 

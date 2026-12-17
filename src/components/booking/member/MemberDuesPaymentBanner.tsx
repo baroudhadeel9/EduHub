@@ -3,16 +3,21 @@
 import React, { useState, useRef } from "react";
 import {
   AlertTriangle,
+  Building2,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
-  CreditCard,
   ImagePlus,
   Loader2,
+  Lock,
   Send,
+  ShieldCheck,
+  Smartphone,
+  Unlock,
   Upload,
+  Wallet,
   X,
-  Clock,
   XCircle,
 } from "lucide-react";
 import {
@@ -20,11 +25,13 @@ import {
   DuesPaymentProofItem,
   uploadDuesPaymentProofApi,
 } from "@/services/applications";
+import { compressImageIfNeeded } from "../application/types";
 
 interface MemberDuesPaymentBannerProps {
   dueAmount: number;
   extraHours?: number;
   isDuesLocked?: boolean;
+  isDuesOverride?: boolean;
   paymentInstructions?: DuesPaymentInstructions;
   latestPaymentProof?: DuesPaymentProofItem | null;
   isRTL: boolean;
@@ -41,39 +48,60 @@ export default function MemberDuesPaymentBanner({
   dueAmount,
   extraHours = 0,
   isDuesLocked = false,
+  isDuesOverride = false,
   paymentInstructions,
   latestPaymentProof,
   isRTL,
   onProofUploaded,
 }: MemberDuesPaymentBannerProps) {
+  const hasDues = dueAmount > 0;
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [formOpen, setFormOpen] = useState(
-    Boolean(isDuesLocked && (!latestPaymentProof || latestPaymentProof.status === "rejected"))
-  );
+  // Keep upload box open automatically whenever member owes money or is locked, and toggleable at 0 dues
+  const [manualToggle, setManualToggle] = useState<boolean>(false);
   const [paymentMethod, setPaymentMethod] = useState<string>("jawwal_pay");
-  const [reportedAmount, setReportedAmount] = useState<string>(dueAmount > 0 ? String(dueAmount) : "");
+  const [reportedAmount, setReportedAmount] = useState<string>(hasDues ? String(dueAmount) : "");
   const [senderName, setSenderName] = useState("");
   const [transactionRef, setTransactionRef] = useState("");
-  const [notes, setNotes] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [compressing, setCompressing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  if (dueAmount <= 0 && !isDuesLocked) {
-    return null;
-  }
+  const showForm = hasDues || isDuesLocked || manualToggle;
 
   const channels =
     paymentInstructions?.channels && paymentInstructions.channels.length > 0
       ? paymentInstructions.channels
       : DEFAULT_CHANNELS;
 
-  const mainMessage = isRTL
-    ? paymentInstructions?.message_ar || "يرجى تسديد مستحقات التي عليكم ليتم فتح الرصيد الأسبوعي تلقائياً"
-    : paymentInstructions?.message_en || "Please pay your outstanding dues so your weekly quota opens automatically.";
+  const headlineText = isDuesLocked
+    ? isRTL
+      ? "لا يمكن فتح الأسبوع الثاني — عليك مستحقات مالية"
+      : "Week 2 Locked — Unpaid Dues Required"
+    : isDuesOverride && hasDues
+    ? isRTL
+      ? "تم فتح الأسبوع مؤقتاً من الإدارة — يرجى تسديد المستحقات"
+      : "Temporarily Unlocked by Admin — Dues Still Owed"
+    : hasDues
+    ? isRTL
+      ? "عليك مستحقات مالية — يرجى السداد قبل بدء الأسبوع الثاني (السبت)"
+      : "Outstanding Dues — Pay Before Saturday Week 2"
+    : isRTL
+    ? "بوابة الدفع وإرفاق إشعارات السداد"
+    : "Payment Channels & Receipt Upload";
+
+  const subText = hasDues || isDuesLocked
+    ? isRTL
+      ? paymentInstructions?.message_ar ||
+        "يرجى تسديد مستحقات التي عليكم ليتم فتح الرصيد الأسبوعي تلقائياً"
+      : paymentInstructions?.message_en ||
+        "Please settle your outstanding dues so your weekly quota opens automatically."
+    : isRTL
+    ? "أرقام التحويل المعتمدة ثابتة هنا دائماً — يمكنك إرفاق صورة إشعار الدفع في أي وقت."
+    : "Official payment numbers are always available here — upload a receipt anytime.";
 
   const handleCopy = (key: string, value: string) => {
     navigator.clipboard?.writeText(value);
@@ -81,7 +109,7 @@ export default function MemberDuesPaymentBanner({
     setTimeout(() => setCopiedKey(null), 1800);
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0] || null;
     if (previewUrl) {
       URL.revokeObjectURL(previewUrl);
@@ -97,15 +125,33 @@ export default function MemberDuesPaymentBanner({
       setPreviewUrl(null);
       return;
     }
-    if (selected.size > 8 * 1024 * 1024) {
-      setError(isRTL ? "حجم الصورة يتجاوز الحد الأقصى (8 ميجابايت)." : "Image exceeds 8MB max limit.");
+    if (selected.size > 15 * 1024 * 1024) {
+      setError(isRTL ? "حجم الصورة الأصلي كبير جداً (أقصى حد 15 ميجابايت)." : "Image exceeds 15MB max limit.");
       setFile(null);
       setPreviewUrl(null);
       return;
     }
+
     setError(null);
-    setFile(selected);
-    setPreviewUrl(URL.createObjectURL(selected));
+    setCompressing(true);
+    try {
+      const compressed = await compressImageIfNeeded(selected, 1600, 0.85);
+      const finalFile = compressed || selected;
+      if (finalFile.size > 4 * 1024 * 1024) {
+        setError(
+          isRTL
+            ? "حجم الصورة بعد الضغط لا يزال أكبر من 4 ميجابايت، يرجى اختيار لقطة شاشة أصغر حجماً."
+            : "Image remains above 4MB after compression; please pick a smaller screenshot."
+        );
+        setFile(null);
+        setPreviewUrl(null);
+        return;
+      }
+      setFile(finalFile);
+      setPreviewUrl(URL.createObjectURL(finalFile));
+    } finally {
+      setCompressing(false);
+    }
   };
 
   const handleClearFile = () => {
@@ -130,6 +176,11 @@ export default function MemberDuesPaymentBanner({
       return;
     }
 
+    if (!hasDues && (!reportedAmount.trim() || Number(reportedAmount) <= 0)) {
+      setError(isRTL ? "يرجى كتابة المبلغ المحوّل بالإشعار." : "Please enter the transferred amount.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const formData = new FormData();
@@ -138,14 +189,11 @@ export default function MemberDuesPaymentBanner({
       if (reportedAmount.trim()) formData.append("reported_amount", reportedAmount.trim());
       if (senderName.trim()) formData.append("sender_name", senderName.trim());
       if (transactionRef.trim()) formData.append("transaction_reference", transactionRef.trim());
-      if (notes.trim()) formData.append("notes", notes.trim());
 
       const res = await uploadDuesPaymentProofApi(formData);
       setSuccessMsg(res.message);
       handleClearFile();
       setTransactionRef("");
-      setNotes("");
-      setFormOpen(false);
       onProofUploaded?.(res.data);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : isRTL ? "تعذر إرسال إشعار الدفع." : "Failed to upload receipt.");
@@ -154,99 +202,118 @@ export default function MemberDuesPaymentBanner({
     }
   };
 
+  const renderChannelIcon = (key: string) => {
+    if (key === "jawwal_pay") return <Smartphone className="w-4 h-4 text-emerald-700 shrink-0" />;
+    if (key === "pal_pay") return <Wallet className="w-4 h-4 text-sky-700 shrink-0" />;
+    return <Building2 className="w-4 h-4 text-brand-navy shrink-0" />;
+  };
+
+  const containerTheme = isDuesLocked
+    ? "bg-gradient-to-br from-rose-50 via-white to-amber-50/60 border-rose-300/90 text-rose-950"
+    : isDuesOverride && hasDues
+    ? "bg-gradient-to-br from-indigo-50/80 via-white to-emerald-50/50 border-indigo-200/90 text-slate-900"
+    : hasDues
+    ? "bg-gradient-to-br from-amber-50/90 via-white to-rose-50/30 border-amber-300/90 text-amber-950"
+    : "bg-gradient-to-br from-slate-50 via-white to-emerald-50/50 border-slate-200/90 text-slate-800";
+
   return (
-    <div
-      className={`mt-3 rounded-2xl border p-3.5 sm:p-4 space-y-3 shadow-2xs ${
-        isDuesLocked
-          ? "bg-rose-50/90 border-rose-300 text-rose-950"
-          : "bg-amber-50/90 border-amber-300 text-amber-950"
-      }`}
-    >
+    <div className={`mt-4 rounded-2xl border p-4 sm:p-5 space-y-4 shadow-xs transition-all ${containerTheme}`}>
       {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="flex items-start gap-2.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start gap-3">
           <div
-            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
+            className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border shadow-2xs ${
               isDuesLocked
                 ? "bg-rose-100 text-rose-700 border-rose-200"
-                : "bg-amber-100 text-amber-700 border-amber-200"
+                : isDuesOverride && hasDues
+                ? "bg-indigo-100 text-indigo-700 border-indigo-200"
+                : hasDues
+                ? "bg-amber-100 text-amber-700 border-amber-200"
+                : "bg-emerald-100 text-emerald-700 border-emerald-200"
             }`}
           >
-            <AlertTriangle className="w-4 h-4" />
+            {isDuesLocked ? (
+              <Lock className="w-4 h-4" />
+            ) : isDuesOverride && hasDues ? (
+              <Unlock className="w-4 h-4" />
+            ) : hasDues ? (
+              <AlertTriangle className="w-4 h-4" />
+            ) : (
+              <ShieldCheck className="w-4 h-4" />
+            )}
           </div>
-          <div className="space-y-0.5">
+
+          <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs sm:text-sm font-black">
-                {mainMessage}
-              </span>
-              {isDuesLocked && (
-                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-600 text-white">
-                  {isRTL ? "الأسبوع مقفول للسداد" : "Weekly Lock Active"}
+              <h4 className="text-xs sm:text-sm font-black tracking-tight">{headlineText}</h4>
+              {hasDues ? (
+                <span
+                  className={`text-[11px] font-black font-mono px-2.5 py-0.5 rounded-full border ${
+                    isDuesLocked
+                      ? "bg-rose-600 text-white border-rose-700"
+                      : "bg-amber-100 text-amber-900 border-amber-300"
+                  }`}
+                >
+                  {dueAmount} ₪{extraHours > 0 ? ` (+${extraHours}س)` : ""}
+                </span>
+              ) : (
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  {isRTL ? "0 ₪ — الرصيد خالص" : "0 NIS — Clear"}
                 </span>
               )}
             </div>
-            <p className="text-[11px] font-semibold opacity-90">
-              {isRTL
-                ? `المبلغ المستحق عليك: ${dueAmount} شيكل${extraHours > 0 ? ` (${extraHours} ساعة إضافية)` : ""}. لن يُفتح الرصيد الأسبوعي التالي إلا بعد السداد واعتماد إشعار الدفع.`
-                : `Outstanding balance: ${dueAmount} NIS${extraHours > 0 ? ` (${extraHours} extra hrs)` : ""}. Subsequent weekly allowance remains locked until paid & verified.`}
-            </p>
+            <p className="text-[11.5px] font-semibold opacity-90 leading-relaxed">{subText}</p>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setFormOpen((prev) => !prev)}
-          className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold shadow-xs transition-all cursor-pointer shrink-0 active:scale-95 ${
-            isDuesLocked
-              ? "bg-rose-600 hover:bg-rose-700 text-white"
-              : "bg-amber-600 hover:bg-amber-700 text-white"
-          }`}
-        >
-          <Upload className="w-3.5 h-3.5" />
-          <span>
-            {formOpen
-              ? isRTL
-                ? "إخفاء نموذج الإشعار"
-                : "Hide Upload Form"
-              : latestPaymentProof?.status === "pending"
-              ? isRTL
-                ? "تحديث صورة إشعار الدفع"
-                : "Replace Receipt"
-              : isRTL
-              ? "إرفاق صورة إشعار الدفع"
-              : "Upload Payment Receipt"}
-          </span>
-        </button>
+        {!hasDues && !isDuesLocked && (
+          <button
+            type="button"
+            onClick={() => setManualToggle((prev) => !prev)}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-navy hover:bg-slate-800 text-white text-xs font-bold shadow-2xs transition-all cursor-pointer shrink-0 active:scale-95"
+          >
+            <Upload className="w-3.5 h-3.5 text-emerald-400" />
+            <span>
+              {showForm
+                ? isRTL
+                  ? "إخفاء نموذج الإشعار"
+                  : "Hide Receipt Form"
+                : isRTL
+                ? "إرفاق إشعار دفع"
+                : "Upload Payment Receipt"}
+            </span>
+          </button>
+        )}
       </div>
 
-      {/* Payment Channels */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      {/* 3 Official Payment Channels */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         {channels.map((ch) => {
           const isCopied = copiedKey === ch.key;
           return (
             <div
               key={ch.key}
-              className="flex items-center justify-between gap-2 bg-white/95 border border-slate-200/90 rounded-xl px-3 py-2 shadow-2xs"
+              className="group flex items-center justify-between gap-2 bg-white border border-slate-200/90 hover:border-emerald-300 rounded-xl px-3.5 py-2.5 shadow-2xs transition-all"
             >
               <div className="min-w-0">
-                <div className="text-[11px] font-bold text-slate-600 flex items-center gap-1">
-                  <CreditCard className="w-3 h-3 text-emerald-700 shrink-0" />
-                  <span className="truncate">{isRTL ? ch.label_ar : ch.label_en}</span>
+                <div className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5">
+                  {renderChannelIcon(ch.key)}
+                  <span className="truncate text-slate-700">{isRTL ? ch.label_ar : ch.label_en}</span>
                 </div>
-                <div className="text-xs sm:text-sm font-black font-mono text-slate-900 mt-0.5" dir="ltr">
+                <div className="text-xs sm:text-sm font-black font-mono text-[#0c2340] mt-0.5 tracking-wide" dir="ltr">
                   {ch.number}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => handleCopy(ch.key, ch.number)}
-                className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition-colors shrink-0 border border-transparent hover:border-emerald-200"
                 title={isRTL ? "نسخ الرقم" : "Copy number"}
               >
                 {isCopied ? (
                   <>
                     <Check className="w-3 h-3 text-emerald-600" />
-                    <span className="text-emerald-700">{isRTL ? "تم" : "Copied"}</span>
+                    <span className="text-emerald-700">{isRTL ? "تم النسخ" : "Copied"}</span>
                   </>
                 ) : (
                   <>
@@ -263,15 +330,15 @@ export default function MemberDuesPaymentBanner({
       {/* Latest Proof Status Feedback */}
       {latestPaymentProof && (
         <div
-          className={`rounded-xl border px-3 py-2.5 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+          className={`rounded-xl border px-3.5 py-2.5 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-2xs ${
             latestPaymentProof.status === "pending"
-              ? "bg-white/90 border-amber-300 text-amber-900"
+              ? "bg-white border-amber-300 text-amber-950"
               : latestPaymentProof.status === "rejected"
-              ? "bg-white/90 border-rose-300 text-rose-900"
-              : "bg-emerald-50 border-emerald-200 text-emerald-900"
+              ? "bg-white border-rose-300 text-rose-950"
+              : "bg-emerald-50/90 border-emerald-200 text-emerald-950"
           }`}
         >
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-2.5">
             {latestPaymentProof.status === "pending" ? (
               <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             ) : latestPaymentProof.status === "rejected" ? (
@@ -283,20 +350,18 @@ export default function MemberDuesPaymentBanner({
               <div className="font-extrabold">
                 {latestPaymentProof.status === "pending"
                   ? isRTL
-                    ? `تم استلام إشعار الدفع (${latestPaymentProof.payment_method_label}) وهو بانتظار مراجعة الإدارة`
-                    : `Receipt submitted (${latestPaymentProof.payment_method_label}) — Pending admin approval`
+                    ? `تم إرسال إشعار الدفع (${latestPaymentProof.payment_method_label}) وبانتظار اعتماد الإدارة`
+                    : `Receipt uploaded (${latestPaymentProof.payment_method_label}) — Pending review`
                   : latestPaymentProof.status === "rejected"
                   ? isRTL
                     ? "تم رفض إشعار الدفع السابق — يرجى إرفاق صورة أوضح"
                     : "Previous receipt rejected — Please upload a clearer photo"
                   : isRTL
-                  ? "تم اعتماد إشعار الدفع"
-                  : "Receipt approved"}
+                  ? `آخر إشعار دفع معتمد (${latestPaymentProof.payment_method_label})`
+                  : `Latest receipt approved (${latestPaymentProof.payment_method_label})`}
               </div>
               {latestPaymentProof.admin_note && (
-                <div className="text-[11px] font-semibold opacity-90">
-                  {latestPaymentProof.admin_note}
-                </div>
+                <div className="text-[11px] font-semibold opacity-90">{latestPaymentProof.admin_note}</div>
               )}
             </div>
           </div>
@@ -308,38 +373,48 @@ export default function MemberDuesPaymentBanner({
               rel="noopener noreferrer"
               className="text-[11px] font-bold text-emerald-800 hover:underline shrink-0"
             >
-              {isRTL ? "عرض الإشعار المرفق ↗" : "View receipt ↗"}
+              {isRTL ? "عرض الإشعار ↗" : "View receipt ↗"}
             </a>
           )}
         </div>
       )}
 
       {successMsg && (
-        <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center gap-2">
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{successMsg}</span>
         </div>
       )}
 
-      {/* Upload Receipt Form */}
-      {formOpen && (
+      {/* Permanent / Inline Receipt Upload Box */}
+      {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 space-y-3 text-slate-800 shadow-2xs"
+          className="bg-white rounded-2xl border border-slate-200/90 p-4 space-y-3.5 text-slate-800 shadow-xs"
         >
-          <div className="flex items-center justify-between">
-            <h5 className="text-xs sm:text-sm font-black text-brand-navy flex items-center gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <h5 className="text-xs sm:text-sm font-black text-[#0c2340] flex items-center gap-2">
               <ImagePlus className="w-4 h-4 text-emerald-600" />
-              <span>{isRTL ? "إرفاق صورة إشعار الدفع للتحقق" : "Attach Payment Receipt Image"}</span>
+              <span>
+                {hasDues
+                  ? isRTL
+                    ? "إرفاق صورة إشعار الدفع لفتح الرصيد الأسبوعي تلقائياً"
+                    : "Upload Payment Receipt to Unlock Weekly Quota"
+                  : isRTL
+                  ? "إرفاق صورة إشعار الدفع"
+                  : "Upload Payment Receipt Image"}
+              </span>
             </h5>
-            <button
-              type="button"
-              onClick={() => setFormOpen(false)}
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
-              aria-label="Close"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            {!hasDues && !isDuesLocked && (
+              <button
+                type="button"
+                onClick={() => setManualToggle(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
           {error && (
@@ -348,25 +423,34 @@ export default function MemberDuesPaymentBanner({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                {isRTL ? "وسيلة التحويل *" : "Payment Channel *"}
-              </label>
-              <select
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800 outline-none focus:border-emerald-500"
-              >
-                <option value="jawwal_pay">جوال بي — 0595658536</option>
-                <option value="pal_pay">بال بي — 0567480870</option>
-                <option value="bank_of_palestine">بنك فلسطين — 0567480870</option>
-              </select>
-            </div>
+          {/* Visual Payment Method Selector Pills */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {channels.map((ch) => {
+              const selected = paymentMethod === ch.key;
+              return (
+                <button
+                  key={ch.key}
+                  type="button"
+                  onClick={() => setPaymentMethod(ch.key)}
+                  className={`flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                    selected
+                      ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs"
+                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  <span>{isRTL ? ch.label_ar : ch.label_en}</span>
+                  <span className={`font-mono text-[11px] ${selected ? "text-emerald-100" : "text-slate-400"}`} dir="ltr">
+                    {ch.number}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                {isRTL ? "المبلغ المحوّل (شيكل)" : "Transferred Amount (NIS)"}
+                {isRTL ? "المبلغ المحوّل (شيكل)" : "Amount (NIS)"}
               </label>
               <input
                 type="number"
@@ -374,7 +458,7 @@ export default function MemberDuesPaymentBanner({
                 min="0.5"
                 value={reportedAmount}
                 onChange={(e) => setReportedAmount(e.target.value)}
-                placeholder={String(dueAmount)}
+                placeholder={hasDues ? String(dueAmount) : "مثال: 6"}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800 outline-none focus:border-emerald-500 font-mono"
               />
             </div>
@@ -387,95 +471,77 @@ export default function MemberDuesPaymentBanner({
                 type="text"
                 value={senderName}
                 onChange={(e) => setSenderName(e.target.value)}
-                placeholder={isRTL ? "اسم الحساب المحوّل منه" : "Account holder name"}
+                placeholder={isRTL ? "اسم الحساب المحوّل منه" : "Sender name"}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 outline-none focus:border-emerald-500"
               />
             </div>
 
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                {isRTL ? "رقم المرجع / العملية (اختياري)" : "Transaction Reference (Optional)"}
+                {isRTL ? "رقم العملية / ملاحظة" : "Ref / Note (Optional)"}
               </label>
               <input
                 type="text"
                 value={transactionRef}
                 onChange={(e) => setTransactionRef(e.target.value)}
-                placeholder={isRTL ? "مثال: 123456" : "e.g. 123456"}
+                placeholder={isRTL ? "رقم المرجع أو ملاحظة" : "Reference #"}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 outline-none focus:border-emerald-500 font-mono"
               />
             </div>
           </div>
 
-          <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">
-              {isRTL ? "صورة إشعار الدفع (لقطة شاشة التحويل) *" : "Receipt Screenshot / Photo *"}
+          {/* Dropzone + Preview */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <label className="flex-1 flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/50 hover:bg-emerald-50 text-emerald-900 text-xs font-bold cursor-pointer transition-colors">
+              <Upload className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="truncate">
+                {compressing
+                  ? isRTL
+                    ? "جاري تجهيز وضغط الصورة..."
+                    : "Compressing image..."
+                  : file
+                  ? file.name
+                  : isRTL
+                  ? "اضغط هنا لإرفاق صورة إشعار الدفع (JPG / PNG)"
+                  : "Click to upload receipt screenshot (JPG / PNG)"}
+              </span>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={handleFileChange}
+                className="hidden"
+              />
             </label>
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <label className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/40 hover:bg-emerald-50 text-emerald-800 text-xs font-bold cursor-pointer transition-colors">
-                <Upload className="w-4 h-4 shrink-0" />
-                <span className="truncate">
-                  {file ? file.name : isRTL ? "اختر صورة إشعار الدفع (JPG / PNG)" : "Choose receipt image"}
-                </span>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-              </label>
 
-              {previewUrl && (
-                <div className="relative w-20 h-16 rounded-xl overflow-hidden border border-slate-200 shrink-0 self-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={previewUrl} alt="Receipt preview" className="w-full h-full object-cover" />
-                  <button
-                    type="button"
-                    onClick={handleClearFile}
-                    className="absolute top-0.5 end-0.5 p-0.5 rounded-full bg-slate-900/75 text-white cursor-pointer"
-                    aria-label="Remove"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+            {previewUrl && (
+              <div className="relative w-20 h-16 rounded-xl overflow-hidden border border-slate-200 shrink-0 self-center shadow-2xs">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={previewUrl} alt="Receipt preview" className="w-full h-full object-cover" />
+                <button
+                  type="button"
+                  onClick={handleClearFile}
+                  className="absolute top-0.5 end-0.5 p-0.5 rounded-full bg-slate-900/75 text-white cursor-pointer"
+                  aria-label="Remove"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            )}
 
-          <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">
-              {isRTL ? "ملاحظات إضافية (اختياري)" : "Notes (Optional)"}
-            </label>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder={isRTL ? "أي تفاصيل إضافية للإدارة..." : "Any extra notes..."}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 outline-none focus:border-emerald-500"
-            />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setFormOpen(false)}
-              className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
-            >
-              {isRTL ? "إلغاء" : "Cancel"}
-            </button>
             <button
               type="submit"
-              disabled={submitting || !file}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white text-xs font-extrabold shadow-xs cursor-pointer"
+              disabled={submitting || compressing || !file}
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50 text-white text-xs font-extrabold shadow-sm cursor-pointer transition-all shrink-0 active:scale-95"
             >
               {submitting ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>{isRTL ? "جاري الإرسال..." : "Uploading..."}</span>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{isRTL ? "جاري الإرسال..." : "Submitting..."}</span>
                 </>
               ) : (
                 <>
-                  <Send className="w-3.5 h-3.5" />
+                  <Send className="w-4 h-4" />
                   <span>{isRTL ? "إرسال إشعار الدفع" : "Submit Receipt"}</span>
                 </>
               )}

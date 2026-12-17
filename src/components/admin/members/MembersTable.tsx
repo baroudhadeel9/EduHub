@@ -188,6 +188,8 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
             currentWeek: Number(d.current_week ?? 1),
             totalWeeks: Number(d.total_weeks ?? 4),
             isStopped: Boolean(d.is_stopped ?? d.is_renewal_due),
+            isDuesLocked: Boolean(d.is_dues_locked),
+            isDuesOverride: Boolean(d.is_dues_override),
             weeklyBreakdown: Array.isArray(d.weekly_breakdown)
               ? (d.weekly_breakdown as MemberRecord["weeklyBreakdown"])
               : undefined,

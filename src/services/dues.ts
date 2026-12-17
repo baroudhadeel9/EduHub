@@ -48,6 +48,8 @@ export interface MemberDueItem {
   reason?: string | null;
   notes?: string | null;
   quota_id?: number | null;
+  is_dues_locked?: boolean;
+  is_dues_override?: boolean;
   pending_payment_proof?: DuesPaymentProofAdminItem | null;
   joined_at?: string | null;
 }
@@ -377,6 +379,34 @@ export async function rejectPaymentProofApi(
   const resJson = await response.json().catch(() => null);
   if (!response.ok || !resJson?.success) {
     throw new Error(resJson?.message || "تعذر رفض إشعار الدفع.");
+  }
+  return resJson;
+}
+
+export async function toggleMemberDuesUnlockApi(
+  memberId: number | string,
+  unlock = true
+): Promise<{
+  success: boolean;
+  message: string;
+  data?: {
+    member_id: number;
+    due_amount: number;
+    is_dues_locked: boolean;
+    is_dues_override: boolean;
+    weekly_remaining_hours: number;
+  };
+}> {
+  const response = await fetch(`${API_BASE_URL}/admin/members/${memberId}/dues-unlock`, {
+    method: "POST",
+    headers: getAdminHeaders({
+      "Content-Type": "application/json",
+    }),
+    body: JSON.stringify({ unlock }),
+  });
+  const resJson = await response.json().catch(() => null);
+  if (!response.ok || !resJson?.success) {
+    throw new Error(resJson?.message || "تعذر تحديث حالة فتح الأسبوع للعضو.");
   }
   return resJson;
 }

@@ -10,8 +10,10 @@ import {
   Loader2,
   Armchair,
   Zap,
+  Lock,
 } from "lucide-react";
 import { RoomItem, SeatItem } from "@/services/roomSeats";
+import type { WeeklyBreakdownItem } from "@/services/applications";
 
 export interface MemberBookingFormProps {
   bookingDate: string;
@@ -35,6 +37,10 @@ export interface MemberBookingFormProps {
   bookingError: string | null;
   bookingSuccess: string | null;
   bookingWarning: string | null;
+  isDuesLocked?: boolean;
+  isDuesOverride?: boolean;
+  dueAmount?: number;
+  weeklyBreakdown?: WeeklyBreakdownItem[];
   onSubmit: (e: React.FormEvent) => void;
   isRTL: boolean;
   bp?: Record<string, string>;
@@ -72,14 +78,50 @@ export default function MemberBookingForm({
   bookingError,
   bookingSuccess,
   bookingWarning,
+  isDuesLocked = false,
+  isDuesOverride = false,
+  dueAmount = 0,
+  weeklyBreakdown,
   onSubmit,
   isRTL,
   bp,
 }: MemberBookingFormProps) {
   const activeRoom = availableRooms.find((r) => r.id === selectedRoomId) || availableRooms[0];
 
+  const isSelectedDateWeek2Locked =
+    dueAmount > 0 &&
+    !isDuesOverride &&
+    Boolean(
+      isDuesLocked ||
+        (weeklyBreakdown &&
+          weeklyBreakdown.some(
+            (w) =>
+              w.week_number >= 2 &&
+              bookingDate >= w.start_date &&
+              bookingDate < w.end_date
+          ))
+    );
+
   return (
     <form onSubmit={onSubmit} className="space-y-5 pt-2">
+      {isSelectedDateWeek2Locked && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-rose-950 text-xs font-bold flex items-start gap-2.5 shadow-2xs">
+          <Lock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <div className="font-black text-rose-900">
+              {isRTL
+                ? `لا يمكن فتح الأسبوع الثاني، عليك مستحقات مالية بقيمة ${dueAmount} شيكل`
+                : `Week 2 is locked — ${dueAmount} NIS dues unpaid`}
+            </div>
+            <p className="font-semibold text-rose-800/90 leading-relaxed">
+              {isRTL
+                ? "يرجى تسديد مستحقات التي عليكم ليتم فتح الرصيد الأسبوعي تلقائياً وإرفاق صورة إشعار الدفع من صندوق الدفع أعلى الصفحة (جوال بي 0595658536 • بال بي 0567480870 • بنك فلسطين 0567480870)."
+                : "Please pay your dues and attach your payment receipt photo in the payment section above."}
+            </p>
+          </div>
+        </div>
+      )}
+
       {bookingError && (
         <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-700 flex items-center gap-2 animate-in fade-in">
           <AlertCircle className="w-4 h-4 shrink-0" />

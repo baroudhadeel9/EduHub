@@ -91,6 +91,8 @@ export interface MemberRecord {
   currentWeek?: number;
   totalWeeks?: number;
   isStopped?: boolean;
+  isDuesLocked?: boolean;
+  isDuesOverride?: boolean;
   weeklyBreakdown?: WeeklyBreakdownItem[];
   history: BookingHistoryItem[];
   registration?: MemberRegistrationDetails;

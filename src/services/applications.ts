@@ -527,6 +527,7 @@ export interface DuesPaymentChannel {
 
 export interface DuesPaymentInstructions {
   message_ar: string;
+  locked_message_ar?: string;
   message_en: string;
   channels: DuesPaymentChannel[];
 }
@@ -580,6 +581,7 @@ export interface MemberData {
   daysUntilWeekReset?: number;
   isStopped?: boolean;
   isDuesLocked?: boolean;
+  isDuesOverride?: boolean;
   hasUnpaidDues?: boolean;
   isRenewalDue?: boolean;
   weeklyBreakdown?: WeeklyBreakdownItem[];

@@ -7,6 +7,7 @@ import {
   getAdminDuesApi,
   settleMemberDuesApi,
   getAdminPaymentProofsApi,
+  toggleMemberDuesUnlockApi,
   MemberDueItem,
   GetAdminDuesResponse,
   DuesPaymentProofAdminItem,
@@ -28,6 +29,8 @@ import {
   Plus,
   SlidersHorizontal,
   Receipt,
+  Lock,
+  Unlock,
 } from "lucide-react";
 import AddDueModal from "./AddDueModal";
 import AdjustDueModal, { AdjustSuccessPayload } from "./AdjustDueModal";
@@ -64,6 +67,27 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingProofs, setPendingProofs] = useState<DuesPaymentProofAdminItem[]>([]);
   const [focusedProof, setFocusedProof] = useState<DuesPaymentProofAdminItem | null>(null);
+  const [unlockModalMember, setUnlockModalMember] = useState<MemberDueItem | null>(null);
+  const [togglingUnlock, setTogglingUnlock] = useState(false);
+
+  const handleConfirmUnlockToggle = async () => {
+    if (!unlockModalMember || togglingUnlock) return;
+    const shouldUnlock = !unlockModalMember.is_dues_override;
+    setTogglingUnlock(true);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      const res = await toggleMemberDuesUnlockApi(unlockModalMember.id, shouldUnlock);
+      setActionSuccess(res.message);
+      setUnlockModalMember(null);
+      await fetchDues();
+      setTimeout(() => setActionSuccess(null), 6000);
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : "تعذر تحديث حالة فتح الأسبوع.");
+    } finally {
+      setTogglingUnlock(false);
+    }
+  };
 
   const fetchDues = async () => {
     setLoading(true);
@@ -268,6 +292,38 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
       </div>
 
       {/* -- KPI Metrics Overview -- */}
+      {actionSuccess && !settleModalOpen && (
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold flex items-center justify-between gap-2 shadow-2xs">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{actionSuccess}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionSuccess(null)}
+            className="text-slate-400 hover:text-slate-700 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {actionError && !settleModalOpen && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center justify-between gap-2 shadow-2xs">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{actionError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="text-slate-400 hover:text-slate-700 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Total Outstanding Dues */}
         <div className="bg-gradient-to-br from-white via-white to-amber-50/40 p-5 rounded-2xl border border-amber-200/70 shadow-2xs hover:shadow-xs transition-all relative overflow-hidden">
@@ -584,22 +640,35 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
                         {/* Due Amount */}
                         <td className="py-3.5 px-4">
                           {hasDues ? (
-                            <div className="flex items-center gap-2">
-                              <div className="flex items-baseline gap-1">
-                                <span className="text-base sm:text-lg font-black text-amber-700 font-mono">
-                                  {member.due_amount}
-                                </span>
-                                <span className="text-[11px] font-bold text-amber-800">₪ شيكل</span>
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <div className="flex items-baseline gap-1">
+                                  <span className="text-base sm:text-lg font-black text-amber-700 font-mono">
+                                    {member.due_amount}
+                                  </span>
+                                  <span className="text-[11px] font-bold text-amber-800">₪ شيكل</span>
+                                </div>
+                                {isCeilingBreached && (
+                                  <span
+                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200 shrink-0"
+                                    title={isRTL ? "تجاوز سقف المديونية 50 ₪ (محظور من الحجز)" : "Debt ceiling breached"}
+                                  >
+                                    <AlertCircle className="w-2.5 h-2.5 text-rose-600 shrink-0" />
+                                    <span>{d?.badgeCapExceeded || (isRTL ? "تجاوز السقف" : "Cap Exceeded")}</span>
+                                  </span>
+                                )}
                               </div>
-                              {isCeilingBreached && (
-                                <span
-                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200 shrink-0"
-                                  title={isRTL ? "تجاوز سقف المديونية 50 ₪ (محظور من الحجز)" : "Debt ceiling breached"}
-                                >
-                                  <AlertCircle className="w-2.5 h-2.5 text-rose-600 shrink-0" />
-                                  <span>{d?.badgeCapExceeded || (isRTL ? "تجاوز السقف" : "Cap Exceeded")}</span>
+                              {!isExternal && member.is_dues_override ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                                  <Unlock className="w-2.5 h-2.5" />
+                                  <span>{isRTL ? "مفتوح بدون تسوية" : "Unlocked (Keep Debt)"}</span>
                                 </span>
-                              )}
+                              ) : !isExternal && member.is_dues_locked ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  <span>{isRTL ? "الأسبوع مقفول للسداد" : "Week Locked"}</span>
+                                </span>
+                              ) : null}
                             </div>
                           ) : (
                             <span className="text-xs text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
@@ -651,6 +720,42 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
                                     <span>{isRTL ? "إشعار مرفق" : "Receipt"}</span>
                                   </button>
                                 )}
+                                {!isExternal && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setUnlockModalMember(member)}
+                                    className={`px-2.5 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer active:scale-95 flex items-center gap-1 border shadow-2xs ${
+                                      member.is_dues_override
+                                        ? "bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200"
+                                        : "bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-200"
+                                    }`}
+                                    title={
+                                      member.is_dues_override
+                                        ? isRTL
+                                          ? "إعادة تفعيل قفل المستحقات على العضو"
+                                          : "Re-enable dues lock"
+                                        : isRTL
+                                        ? "فتح الرصيد الأسبوعي للعضو بدون تسوية المستحقات"
+                                        : "Unlock week without settling debt"
+                                    }
+                                  >
+                                    {member.is_dues_override ? (
+                                      <Lock className="w-3.5 h-3.5" />
+                                    ) : (
+                                      <Unlock className="w-3.5 h-3.5" />
+                                    )}
+                                    <span>
+                                      {member.is_dues_override
+                                        ? isRTL
+                                          ? "إعادة القفل"
+                                          : "Re-lock"
+                                        : isRTL
+                                        ? "فتح بدون تسوية"
+                                        : "Unlock Week"}
+                                    </span>
+                                  </button>
+                                )}
+
                                 <button
                                   type="button"
                                   onClick={() => handleOpenAdjustModal(member, "increase")}
@@ -805,6 +910,106 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
         onSuccess={fetchDues}
         isRTL={isRTL}
       />
+
+      {/* -- Unlock Week Without Settlement Modal -- */}
+      {unlockModalMember && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
+          <div
+            dir={dir}
+            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 relative space-y-4"
+          >
+            <button
+              type="button"
+              onClick={() => !togglingUnlock && setUnlockModalMember(null)}
+              className="absolute top-4 end-4 p-1 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3">
+              <div
+                className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border ${
+                  unlockModalMember.is_dues_override
+                    ? "bg-amber-50 text-amber-700 border-amber-200"
+                    : "bg-indigo-50 text-indigo-700 border-indigo-200"
+                }`}
+              >
+                {unlockModalMember.is_dues_override ? (
+                  <Lock className="w-5 h-5" />
+                ) : (
+                  <Unlock className="w-5 h-5" />
+                )}
+              </div>
+              <div>
+                <h3 className="text-base sm:text-lg font-black text-brand-navy">
+                  {unlockModalMember.is_dues_override
+                    ? isRTL
+                      ? "إعادة قفل الرصيد للمستحقات"
+                      : "Re-enable Dues Lock"
+                    : isRTL
+                    ? "فتح الأسبوع بدون تسوية المستحقات"
+                    : "Unlock Week Without Settling"}
+                </h3>
+                <p className="text-xs text-slate-500 font-semibold">{unlockModalMember.name}</p>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 leading-relaxed space-y-1.5">
+              {unlockModalMember.is_dues_override ? (
+                <p>
+                  {isRTL
+                    ? `سيتم إعادة تفعيل القفل على (${unlockModalMember.name}) بحيث لا يفتح له الأسبوع وحجز المقاعد إلا بعد سداد (${unlockModalMember.due_amount} شيكل).`
+                    : `Dues lock will be re-applied for ${unlockModalMember.name} until ${unlockModalMember.due_amount} NIS is settled.`}
+                </p>
+              ) : (
+                <p>
+                  {isRTL
+                    ? `سيتم فتح الرصيد الأسبوعي وإتاحة حجز المقاعد للعضو (${unlockModalMember.name}) الآن، مع الإبقاء على المستحقات المالية (${unlockModalMember.due_amount} شيكل) مسجلة عليه في النظام دون تسوية.`
+                    : `This unlocks ${unlockModalMember.name}'s weekly quota and desk booking while keeping the ${unlockModalMember.due_amount} NIS debt on their account.`}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={togglingUnlock}
+                onClick={() => setUnlockModalMember(null)}
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+              >
+                {isRTL ? "إلغاء" : "Cancel"}
+              </button>
+              <button
+                type="button"
+                disabled={togglingUnlock}
+                onClick={handleConfirmUnlockToggle}
+                className={`flex-1 py-2.5 rounded-xl text-white text-xs font-extrabold shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 ${
+                  unlockModalMember.is_dues_override
+                    ? "bg-amber-600 hover:bg-amber-700"
+                    : "bg-indigo-600 hover:bg-indigo-700"
+                }`}
+              >
+                {togglingUnlock ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : unlockModalMember.is_dues_override ? (
+                  <Lock className="w-4 h-4" />
+                ) : (
+                  <Unlock className="w-4 h-4" />
+                )}
+                <span>
+                  {unlockModalMember.is_dues_override
+                    ? isRTL
+                      ? "تأكيد إعادة القفل"
+                      : "Confirm Re-lock"
+                    : isRTL
+                    ? "نعم، فتح بدون تسوية"
+                    : "Yes, Unlock Week"}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
