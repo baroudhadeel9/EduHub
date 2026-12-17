@@ -52,9 +52,14 @@ export default function WeeklyQuotaBreakdown({
                   ? Math.min(100, Math.round((w.used_hours / w.allocated_hours) * 100))
                   : 0;
               const isOver = w.extra_hours > 0;
-              const isFull = !isOver && w.allocated_hours > 0 && w.used_hours >= w.allocated_hours;
+              const isDuesLocked = Boolean(w.is_dues_locked);
+              const isFull = !isOver && !isDuesLocked && w.allocated_hours > 0 && w.used_hours >= w.allocated_hours;
 
-              const statusLabel = isRTL
+              const statusLabel = isDuesLocked
+                ? isRTL
+                  ? "موقوف للسداد"
+                  : "Dues Locked"
+                : isRTL
                 ? w.status === "active"
                   ? "الحالي"
                   : w.status === "stopped"
@@ -71,7 +76,9 @@ export default function WeeklyQuotaBreakdown({
                 : "Next";
 
               const cardStyle =
-                w.status === "active"
+                isDuesLocked
+                  ? "bg-rose-50/70 border-rose-300 shadow-2xs ring-1 ring-rose-500/20"
+                  : w.status === "active"
                   ? "bg-white border-emerald-300 shadow-2xs ring-1 ring-emerald-500/15"
                   : isOver
                   ? "bg-rose-50/60 border-rose-200"
@@ -80,7 +87,9 @@ export default function WeeklyQuotaBreakdown({
                   : "bg-white/80 border-slate-200";
 
               const pillStyle =
-                w.status === "active"
+                isDuesLocked
+                  ? "bg-rose-100 text-rose-800"
+                  : w.status === "active"
                   ? "bg-emerald-100 text-emerald-800"
                   : w.status === "stopped"
                   ? "bg-rose-100 text-rose-700"
@@ -149,6 +158,10 @@ export default function WeeklyQuotaBreakdown({
                         {isRTL
                           ? `+${w.extra_hours}س زيادة (${w.extra_amount_due} ₪)`
                           : `+${w.extra_hours}h over (${w.extra_amount_due} NIS)`}
+                      </span>
+                    ) : isDuesLocked ? (
+                      <span className="text-rose-700">
+                        {isRTL ? "مقفل لحين سداد المستحقات" : "Locked until dues paid"}
                       </span>
                     ) : isFull ? (
                       <span className="text-amber-700">

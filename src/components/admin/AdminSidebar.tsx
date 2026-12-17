@@ -44,6 +44,7 @@ export default function AdminSidebar({
     pendingApplications: 0,
     pendingVisitors: 0,
     totalMembers: 0,
+    pendingDuesProofs: 0,
   });
 
   const handleLogout = async () => {
@@ -65,6 +66,8 @@ export default function AdminSidebar({
             pendingApplications: res.topCards.pendingApplications || 0,
             pendingVisitors: res.topCards.pendingVisitors || 0,
             totalMembers: res.topCards.totalMembers || 0,
+            pendingDuesProofs:
+              ((res.topCards as unknown as Record<string, number>).pendingDuesProofs) || 0,
           });
         }
       } catch {
@@ -120,7 +123,10 @@ export default function AdminSidebar({
       id: "dues",
       label: isRTL ? "المستحقات المالية" : "Financial Dues",
       icon: CreditCard,
-      badge: null,
+      badge:
+        realCounts.pendingDuesProofs > 0
+          ? { text: String(realCounts.pendingDuesProofs), bg: "bg-amber-100 text-amber-800" }
+          : null,
       href: "/admin/dues",
     },
     {

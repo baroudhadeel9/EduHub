@@ -3,8 +3,13 @@
 import React from "react";
 import { Clock, KeyRound, LogOut, Trophy, LifeBuoy } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
-import type { WeeklyBreakdownItem } from "@/services/applications";
+import type {
+  DuesPaymentInstructions,
+  DuesPaymentProofItem,
+  WeeklyBreakdownItem,
+} from "@/services/applications";
 import WeeklyQuotaBreakdown from "@/components/shared/WeeklyQuotaBreakdown";
+import MemberDuesPaymentBanner from "./MemberDuesPaymentBanner";
 
 interface MemberQuotaHeaderProps {
   memberName: string;
@@ -24,12 +29,19 @@ interface MemberQuotaHeaderProps {
   weekEndDate?: string;
   daysUntilWeekReset?: number;
   isStopped?: boolean;
+  isDuesLocked?: boolean;
+  hasUnpaidDues?: boolean;
+  extraHours?: number;
+  dueAmount?: number;
+  paymentInstructions?: DuesPaymentInstructions;
+  latestPaymentProof?: DuesPaymentProofItem | null;
   weeklyBreakdown?: WeeklyBreakdownItem[];
   memberSubView: "book" | "my_bookings" | "achievements" | "support";
   confirmedBookingsCount: number;
   onSelectSubView: (view: "book" | "my_bookings" | "achievements" | "support") => void;
   onOpenChangePassword: () => void;
   onLogout: () => void;
+  onPaymentProofUploaded?: (proof: DuesPaymentProofItem) => void;
 }
 
 export default function MemberQuotaHeader({
@@ -50,12 +62,19 @@ export default function MemberQuotaHeader({
   weekEndDate,
   daysUntilWeekReset,
   isStopped,
+  isDuesLocked,
+  hasUnpaidDues,
+  extraHours,
+  dueAmount,
+  paymentInstructions,
+  latestPaymentProof,
   weeklyBreakdown,
   memberSubView,
   confirmedBookingsCount,
   onSelectSubView,
   onOpenChangePassword,
   onLogout,
+  onPaymentProofUploaded,
 }: MemberQuotaHeaderProps) {
   const { t, locale } = useLanguage();
   const isRTL = locale === "ar";
@@ -109,7 +128,8 @@ export default function MemberQuotaHeader({
         const hasWeekly = weeklyLimit !== undefined && weeklyLimit > 0;
         const activeLimit = hasWeekly ? weeklyLimit : monthlyLimit;
         const activeUsed = hasWeekly ? (weeklyUsed ?? 0) : hoursUsed;
-        const activeRemaining = isStopped
+        const isLockedByAny = Boolean(isStopped || isDuesLocked);
+        const activeRemaining = isLockedByAny
           ? 0
           : hasWeekly
             ? (weeklyRemaining ?? Math.max(0, activeLimit - activeUsed))
@@ -117,7 +137,7 @@ export default function MemberQuotaHeader({
 
         return (
           <div
-            className={`p-3.5 sm:p-5 rounded-2xl border shadow-2xs w-full min-w-0 ${isStopped
+            className={`p-3.5 sm:p-5 rounded-2xl border shadow-2xs w-full min-w-0 ${isLockedByAny
                 ? "bg-gradient-to-br from-rose-50/80 via-amber-50/40 to-white border-rose-200/90"
                 : "bg-gradient-to-br from-emerald-50/70 via-teal-50/40 to-white border-emerald-100/90"
               }`}
@@ -132,7 +152,7 @@ export default function MemberQuotaHeader({
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
               <div className="flex items-center gap-2 min-w-0">
-                <Clock className={`w-4 h-4 shrink-0 ${isStopped ? "text-rose-600" : "text-emerald-700"}`} />
+                <Clock className={`w-4 h-4 shrink-0 ${isLockedByAny ? "text-rose-600" : "text-emerald-700"}`} />
                 <span className="text-xs sm:text-sm font-extrabold text-brand-navy leading-snug">
                   {hasWeekly
                     ? isRTL
@@ -197,6 +217,18 @@ export default function MemberQuotaHeader({
               showPolicyNotice
               perspective="member"
             />
+
+            {(hasUnpaidDues || (dueAmount ?? 0) > 0 || isDuesLocked) && (
+              <MemberDuesPaymentBanner
+                dueAmount={dueAmount ?? 0}
+                extraHours={extraHours ?? 0}
+                isDuesLocked={Boolean(isDuesLocked)}
+                paymentInstructions={paymentInstructions}
+                latestPaymentProof={latestPaymentProof}
+                isRTL={isRTL}
+                onProofUploaded={onPaymentProofUploaded}
+              />
+            )}
           </div>
         );
       })()}

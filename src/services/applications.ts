@@ -514,7 +514,42 @@ export interface WeeklyBreakdownItem {
   remaining_hours: number;
   extra_hours: number;
   extra_amount_due: number;
+  is_dues_locked?: boolean;
   status: "upcoming" | "active" | "completed" | "stopped";
+}
+
+export interface DuesPaymentChannel {
+  key: "jawwal_pay" | "pal_pay" | "bank_of_palestine" | string;
+  label_ar: string;
+  label_en: string;
+  number: string;
+}
+
+export interface DuesPaymentInstructions {
+  message_ar: string;
+  message_en: string;
+  channels: DuesPaymentChannel[];
+}
+
+export interface DuesPaymentProofItem {
+  id: number;
+  user_id: number;
+  amount_due_snapshot: number;
+  reported_amount: number | null;
+  payment_method: "jawwal_pay" | "pal_pay" | "bank_of_palestine" | string;
+  payment_method_label: string;
+  sender_name: string | null;
+  transaction_reference: string | null;
+  notes: string | null;
+  proof_file_name: string | null;
+  proof_file_mime: string | null;
+  status: "pending" | "approved" | "rejected" | string;
+  admin_note: string | null;
+  reviewed_at: string | null;
+  settlement_id: number | null;
+  image_url: string;
+  created_at: string | null;
+  created_at_formatted?: string | null;
 }
 
 export interface MemberData {
@@ -544,8 +579,12 @@ export interface MemberData {
   weekEndDate?: string;
   daysUntilWeekReset?: number;
   isStopped?: boolean;
+  isDuesLocked?: boolean;
+  hasUnpaidDues?: boolean;
   isRenewalDue?: boolean;
   weeklyBreakdown?: WeeklyBreakdownItem[];
+  paymentInstructions?: DuesPaymentInstructions;
+  latestPaymentProof?: DuesPaymentProofItem | null;
   bookings: MemberBookingItem[];
 }
 
@@ -1856,6 +1895,65 @@ export async function getHubPublicStatsApi(): Promise<HubPublicStats> {
 
   return defaultStats;
 }
+
+export async function getMemberDuesPaymentProofsApi(): Promise<{
+  success: boolean;
+  data: DuesPaymentProofItem[];
+  total_due_amount: number;
+  total_extra_hours: number;
+  is_dues_locked: boolean;
+  has_unpaid_dues: boolean;
+  payment_instructions?: DuesPaymentInstructions;
+}> {
+  const response = await fetch(`${API_BASE_URL}/member/dues/payment-proofs`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      "X-Auth-Scope": "member",
+    },
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  const result = await safeJsonParse<{
+    success: boolean;
+    data: DuesPaymentProofItem[];
+    total_due_amount: number;
+    total_extra_hours: number;
+    is_dues_locked: boolean;
+    has_unpaid_dues: boolean;
+    payment_instructions?: DuesPaymentInstructions;
+  }>(response);
+  if (!response.ok || !result) {
+    throw new Error(extractErrorMessage(result, response, "تعذر تحميل حالة إشعارات الدفع."));
+  }
+  return result;
+}
+
+export async function uploadDuesPaymentProofApi(formData: FormData): Promise<{
+  success: boolean;
+  message: string;
+  data: DuesPaymentProofItem;
+}> {
+  const response = await fetch(`${API_BASE_URL}/member/dues/payment-proof`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "X-Auth-Scope": "member",
+    },
+    credentials: "same-origin",
+    body: formData,
+  });
+  const result = await safeJsonParse<{
+    success: boolean;
+    message: string;
+    data: DuesPaymentProofItem;
+  }>(response);
+  if (!response.ok || !result || !result.success) {
+    throw new Error(extractErrorMessage(result, response, "تعذر رفع صورة إشعار الدفع."));
+  }
+  return result;
+}
+
 
 
 

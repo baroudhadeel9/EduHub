@@ -53,10 +53,17 @@ const mergeQuotaIntoMember = (prev: MemberData, q: Record<string, unknown>): Mem
     weekEndDate: (q.week_end_date as string | undefined) ?? prev.weekEndDate,
     daysUntilWeekReset: (q.days_until_week_reset as number | undefined) ?? prev.daysUntilWeekReset,
     isStopped: (q.is_stopped as boolean | undefined) ?? prev.isStopped,
+    isDuesLocked: (q.is_dues_locked as boolean | undefined) ?? prev.isDuesLocked,
+    hasUnpaidDues: (q.has_unpaid_dues as boolean | undefined) ?? prev.hasUnpaidDues,
     isRenewalDue: (q.is_renewal_due as boolean | undefined) ?? prev.isRenewalDue,
     weeklyBreakdown: Array.isArray(q.weekly_breakdown)
       ? (q.weekly_breakdown as MemberData["weeklyBreakdown"])
       : prev.weeklyBreakdown,
+    paymentInstructions: (q.payment_instructions as MemberData["paymentInstructions"]) ?? prev.paymentInstructions,
+    latestPaymentProof:
+      q.latest_payment_proof !== undefined
+        ? (q.latest_payment_proof as MemberData["latestPaymentProof"])
+        : prev.latestPaymentProof,
   };
 };
 
@@ -627,12 +634,38 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
             weekEndDate={memberData?.weekEndDate}
             daysUntilWeekReset={memberData?.daysUntilWeekReset}
             isStopped={memberData?.isStopped ?? memberData?.isRenewalDue}
+            isDuesLocked={memberData?.isDuesLocked}
+            hasUnpaidDues={memberData?.hasUnpaidDues}
+            extraHours={memberData?.extraHours}
+            dueAmount={memberData?.dueAmount}
+            paymentInstructions={memberData?.paymentInstructions}
+            latestPaymentProof={memberData?.latestPaymentProof}
             weeklyBreakdown={memberData?.weeklyBreakdown}
             memberSubView={memberSubView}
             confirmedBookingsCount={bookings.filter((b) => b.status === "confirmed").length}
             onSelectSubView={setMemberSubView}
             onOpenChangePassword={() => setChangePassOpen(true)}
             onLogout={handleLogout}
+            onPaymentProofUploaded={(proof) => {
+              setMemberData((prev) => {
+                if (!prev) return prev;
+                const updated = { ...prev, latestPaymentProof: proof };
+                void setMemberAuthSession({ member: updated });
+                return updated;
+              });
+              getMemberQuotaApi()
+                .then((quotaRes) => {
+                  if (!quotaRes?.quota) return;
+                  const q = quotaRes.quota as Record<string, unknown>;
+                  setMemberData((prev) => {
+                    if (!prev) return prev;
+                    const synced = mergeQuotaIntoMember(prev, q);
+                    void setMemberAuthSession({ member: synced });
+                    return synced;
+                  });
+                })
+                .catch(() => { });
+            }}
           />
 
           {/* ── Sub-View 1: Member Booking Form ── */}

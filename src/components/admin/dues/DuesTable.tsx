@@ -6,9 +6,11 @@ import { useLanguage } from "@/context/LanguageContext";
 import {
   getAdminDuesApi,
   settleMemberDuesApi,
+  getAdminPaymentProofsApi,
   MemberDueItem,
   GetAdminDuesResponse,
-} from "@/services/applications";
+  DuesPaymentProofAdminItem,
+} from "@/services/dues";
 import {
   CreditCard,
   Search,
@@ -25,9 +27,11 @@ import {
   Menu,
   Plus,
   SlidersHorizontal,
+  Receipt,
 } from "lucide-react";
 import AddDueModal from "./AddDueModal";
 import AdjustDueModal, { AdjustSuccessPayload } from "./AdjustDueModal";
+import PaymentProofsReviewSection from "./PaymentProofsReviewSection";
 
 interface DuesTableProps {
   onOpenMobileMenu?: () => void;
@@ -58,16 +62,22 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
   const [settling, setSettling] = useState(false);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingProofs, setPendingProofs] = useState<DuesPaymentProofAdminItem[]>([]);
+  const [focusedProof, setFocusedProof] = useState<DuesPaymentProofAdminItem | null>(null);
 
   const fetchDues = async () => {
     setLoading(true);
     try {
-      const res = await getAdminDuesApi({
-        query: searchQuery,
-        type: typeFilter,
-        onlyDebtors: true,
-      });
+      const [res, proofsRes] = await Promise.all([
+        getAdminDuesApi({
+          query: searchQuery,
+          type: typeFilter,
+          onlyDebtors: true,
+        }),
+        getAdminPaymentProofsApi("pending").catch(() => ({ data: [] as DuesPaymentProofAdminItem[] })),
+      ]);
       setData(res);
+      setPendingProofs(Array.isArray(proofsRes?.data) ? proofsRes.data : []);
     } catch (err: unknown) {
       console.error("Failed to load dues:", err);
     } finally {
@@ -383,6 +393,23 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
         </div>
       </div>
 
+      {/* -- Pending Uploaded Payment Receipts -- */}
+      <PaymentProofsReviewSection
+        proofs={pendingProofs}
+        isRTL={isRTL}
+        dir={dir}
+        onReviewed={() => {
+          setActionSuccess(
+            isRTL
+              ? "تمت مراجعة إشعار الدفع وتحديث حالة المستحقات بنجاح."
+              : "Payment receipt reviewed and dues updated."
+          );
+          fetchDues();
+        }}
+        externalSelectedProof={focusedProof}
+        onClearExternalSelected={() => setFocusedProof(null)}
+      />
+
       {/* -- Main Dues Table -- */}
       <div className="space-y-4">
         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
@@ -600,6 +627,30 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
                           <div className="flex items-center justify-center gap-1.5">
                             {hasDues ? (
                               <>
+                                {member.pending_payment_proof && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setFocusedProof({
+                                        ...member.pending_payment_proof!,
+                                        member: {
+                                          id: Number(member.id),
+                                          name: member.name,
+                                          email: member.email,
+                                          phone: member.phone,
+                                          member_type: member.member_type,
+                                          current_due_amount: member.due_amount,
+                                          current_extra_hours: member.extra_hours,
+                                        },
+                                      })
+                                    }
+                                    className="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs transition-all cursor-pointer active:scale-95 flex items-center gap-1 border border-amber-300 shadow-2xs"
+                                    title={isRTL ? "معاينة إشعار الدفع المرفق" : "Inspect uploaded receipt"}
+                                  >
+                                    <Receipt className="w-3.5 h-3.5" />
+                                    <span>{isRTL ? "إشعار مرفق" : "Receipt"}</span>
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => handleOpenAdjustModal(member, "increase")}

@@ -1,5 +1,36 @@
 import { API_BASE_URL, getAdminHeaders } from "./apiClient";
 
+export interface DuesPaymentProofAdminItem {
+  id: number;
+  user_id: number;
+  amount_due_snapshot: number;
+  reported_amount: number | null;
+  payment_method: "jawwal_pay" | "pal_pay" | "bank_of_palestine" | string;
+  payment_method_label: string;
+  sender_name: string | null;
+  transaction_reference: string | null;
+  notes: string | null;
+  proof_file_name: string | null;
+  proof_file_mime: string | null;
+  status: "pending" | "approved" | "rejected" | string;
+  admin_note: string | null;
+  reviewed_at: string | null;
+  settlement_id: number | null;
+  image_url: string;
+  created_at: string | null;
+  created_at_formatted?: string | null;
+  reviewer_name?: string | null;
+  member?: {
+    id: number;
+    name: string;
+    email: string;
+    phone: string | null;
+    member_type: string;
+    current_due_amount: number;
+    current_extra_hours: number;
+  } | null;
+}
+
 export interface MemberDueItem {
   id: number | string;
   name: string;
@@ -17,6 +48,7 @@ export interface MemberDueItem {
   reason?: string | null;
   notes?: string | null;
   quota_id?: number | null;
+  pending_payment_proof?: DuesPaymentProofAdminItem | null;
   joined_at?: string | null;
 }
 
@@ -28,6 +60,7 @@ export interface GetAdminDuesResponse {
     total_amount: number;
     total_extra_hours: number;
     total_members_with_dues: number;
+    pending_proofs_count?: number;
   };
 }
 
@@ -276,4 +309,74 @@ export async function getDuesHistoryApi(
   }
 
   return { success: false, data: [], count: 0, total_collected: 0 };
+}
+
+export async function getAdminPaymentProofsApi(
+  status: "pending" | "approved" | "rejected" | "all" = "pending"
+): Promise<{
+  success: boolean;
+  data: DuesPaymentProofAdminItem[];
+  count: number;
+  pending_count: number;
+}> {
+  const response = await fetch(`${API_BASE_URL}/admin/dues/payment-proofs?status=${encodeURIComponent(status)}`, {
+    method: "GET",
+    headers: getAdminHeaders(),
+    cache: "no-store",
+  });
+  const resJson = await response.json().catch(() => null);
+  if (!response.ok || !resJson) {
+    throw new Error(resJson?.message || "تعذر تحميل إشعارات الدفع.");
+  }
+  return resJson;
+}
+
+export async function approvePaymentProofApi(
+  id: number,
+  adminNote?: string
+): Promise<{
+  success: boolean;
+  message: string;
+  data?: {
+    proof: DuesPaymentProofAdminItem;
+    settlement_id: number;
+    settled_amount: number;
+    remaining_due: number;
+    is_dues_locked: boolean;
+  };
+}> {
+  const response = await fetch(`${API_BASE_URL}/admin/dues/payment-proofs/${id}/approve`, {
+    method: "POST",
+    headers: getAdminHeaders({
+      "Content-Type": "application/json",
+    }),
+    body: JSON.stringify(adminNote ? { admin_note: adminNote } : {}),
+  });
+  const resJson = await response.json().catch(() => null);
+  if (!response.ok || !resJson?.success) {
+    throw new Error(resJson?.message || "تعذر اعتماد إشعار الدفع.");
+  }
+  return resJson;
+}
+
+export async function rejectPaymentProofApi(
+  id: number,
+  adminNote?: string
+): Promise<{
+  success: boolean;
+  message: string;
+  data?: DuesPaymentProofAdminItem;
+}> {
+  const response = await fetch(`${API_BASE_URL}/admin/dues/payment-proofs/${id}/reject`, {
+    method: "POST",
+    headers: getAdminHeaders({
+      "Content-Type": "application/json",
+    }),
+    body: JSON.stringify(adminNote ? { admin_note: adminNote } : {}),
+  });
+  const resJson = await response.json().catch(() => null);
+  if (!response.ok || !resJson?.success) {
+    throw new Error(resJson?.message || "تعذر رفض إشعار الدفع.");
+  }
+  return resJson;
 }
