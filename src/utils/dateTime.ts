@@ -119,7 +119,7 @@ export interface AllowedWeekDate {
 /**
  * Returns strictly the allowed dates of the week where members can book and attend.
  * EduHub working days: Saturday to Thursday (Friday is day-off / closed).
- * If today is Thursday after 16:00 or Friday, next week's allowed days are also unlocked.
+ * Next week's allowed days unlock every Thursday at 21:00 (9:00 PM) and stay open through Friday.
  */
 export function getAllowedWeekDates(
   referenceDate?: Date,
@@ -185,10 +185,10 @@ export function getAllowedWeekDates(
 
   const currentWeek = buildWeekDays(currentSaturday, false);
 
-  // Check if next week is unlocked: Thursday after 16:00 or Friday (or explicitly enabled for admin)
-  const isThursdayAfter4 = dayOfWeek === 4 && currentTimeStr >= "16:00";
+  // Check if next week is unlocked: Thursday at/after 21:00 (9:00 PM) or Friday (or explicitly enabled for admin)
+  const isThursdayAtOrAfter9Pm = dayOfWeek === 4 && currentTimeStr >= "21:00";
   const isFriday = dayOfWeek === 5;
-  const isNextWeekUnlocked = alwaysIncludeNextWeek || isThursdayAfter4 || isFriday;
+  const isNextWeekUnlocked = alwaysIncludeNextWeek || isThursdayAtOrAfter9Pm || isFriday;
 
   let nextWeek: AllowedWeekDate[] = [];
   if (isNextWeekUnlocked) {
@@ -200,7 +200,7 @@ export function getAllowedWeekDates(
   const allAllowed = [...currentWeek, ...nextWeek];
 
   let defaultDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  if (isFriday) {
+  if (isFriday || isThursdayAtOrAfter9Pm) {
     defaultDate = nextWeek.length > 0 ? nextWeek[0].date : currentWeek[currentWeek.length - 1].date;
   }
 

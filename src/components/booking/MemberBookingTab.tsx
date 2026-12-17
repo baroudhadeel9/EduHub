@@ -202,8 +202,9 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
     Promise.resolve().then(() => {
       if (!isMounted) return;
       const nowLocal = new Date();
-      // Friday (5) is official hub day off: default initial booking date directly to Saturday (+1 day)
-      const defaultOffset = nowLocal.getDay() === 5 ? 1 : 0;
+      // Next week opens Thursday at 21:00 (+2 days -> Saturday); Friday is closed (+1 day -> Saturday)
+      const isThuEvening = nowLocal.getDay() === 4 && nowLocal.getHours() >= 21;
+      const defaultOffset = nowLocal.getDay() === 5 ? 1 : (isThuEvening ? 2 : 0);
       const initialDate = getLocalFormattedDate(defaultOffset);
       setTodayStr(initialDate);
       setBookingDate(initialDate);

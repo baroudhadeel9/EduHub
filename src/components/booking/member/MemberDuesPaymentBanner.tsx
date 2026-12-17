@@ -191,7 +191,12 @@ export default function MemberDuesPaymentBanner({
       if (transactionRef.trim()) formData.append("transaction_reference", transactionRef.trim());
 
       const res = await uploadDuesPaymentProofApi(formData);
-      setSuccessMsg(res.message);
+      setSuccessMsg(
+        res.message ||
+          (isRTL
+            ? "شكراً لدفعك، وسيتم مراجعة الإشعار من قبل الإدارة."
+            : "Thank you for your payment. Your receipt will be reviewed by the administration.")
+      );
       handleClearFile();
       setTransactionRef("");
       onProofUploaded?.(res.data);
@@ -350,8 +355,8 @@ export default function MemberDuesPaymentBanner({
               <div className="font-extrabold">
                 {latestPaymentProof.status === "pending"
                   ? isRTL
-                    ? `تم إرسال إشعار الدفع (${latestPaymentProof.payment_method_label}) وبانتظار اعتماد الإدارة`
-                    : `Receipt uploaded (${latestPaymentProof.payment_method_label}) — Pending review`
+                    ? `شكراً لدفعك، وسيتم مراجعة الإشعار من قبل الإدارة (${latestPaymentProof.payment_method_label})`
+                    : `Thank you for your payment — Receipt (${latestPaymentProof.payment_method_label}) is under administration review`
                   : latestPaymentProof.status === "rejected"
                   ? isRTL
                     ? "تم رفض إشعار الدفع السابق — يرجى إرفاق صورة أوضح"
@@ -396,13 +401,7 @@ export default function MemberDuesPaymentBanner({
             <h5 className="text-xs sm:text-sm font-black text-[#0c2340] flex items-center gap-2">
               <ImagePlus className="w-4 h-4 text-emerald-600" />
               <span>
-                {hasDues
-                  ? isRTL
-                    ? "إرفاق صورة إشعار الدفع لفتح الرصيد الأسبوعي تلقائياً"
-                    : "Upload Payment Receipt to Unlock Weekly Quota"
-                  : isRTL
-                  ? "إرفاق صورة إشعار الدفع"
-                  : "Upload Payment Receipt Image"}
+                {isRTL ? "إرفاق صورة إشعار الدفع" : "Upload Payment Receipt Image"}
               </span>
             </h5>
             {!hasDues && !isDuesLocked && (
