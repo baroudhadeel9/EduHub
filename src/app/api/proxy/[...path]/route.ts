@@ -18,10 +18,14 @@ let lastKeepAlive = 0;
 
 function triggerBackgroundKeepAlive() {
   if (IS_LOCAL_ISOLATED) return;
+  if (BACKEND_TARGET.includes("127.0.0.1") || BACKEND_TARGET.includes("localhost")) return;
   const now = Date.now();
   if (now - lastKeepAlive > 7 * 60 * 1000) {
     lastKeepAlive = now;
-    fetch(`${CLOUD_FALLBACK}/health`, { cache: "no-store" }).catch(() => {});
+    fetch(`${BACKEND_TARGET}/health`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    }).catch(() => {});
   }
 }
 
@@ -125,6 +129,7 @@ async function handleProxy(
   }
 
   let upstreamRes: Response | null = null;
+  const isIdempotentMethod = method === "GET" || method === "HEAD" || method === "OPTIONS";
 
   try {
     upstreamRes = await fetch(targetUrl, {
@@ -132,18 +137,19 @@ async function handleProxy(
       headers: forwardHeaders,
       body,
       cache: "no-store",
+      signal: AbortSignal.timeout(45000),
     });
   } catch (err: unknown) {
-    // Only fall back to production/cloud APIs when explicitly NOT in isolated local dev mode
-    if (!IS_LOCAL_ISOLATED) {
+    // Only retry safe/idempotent requests on fallback targets to avoid double-submitting mutations
+    if (!IS_LOCAL_ISOLATED && isIdempotentMethod) {
       if (targetUrl.includes("127.0.0.1") || targetUrl.includes("localhost")) {
         try {
           const fallbackUrl = `${CLOUD_FALLBACK}/${pathStr}${search}`;
           upstreamRes = await fetch(fallbackUrl, {
             method,
             headers: forwardHeaders,
-            body,
             cache: "no-store",
+            signal: AbortSignal.timeout(45000),
           });
         } catch (fallbackErr) {
           console.error("Cloud fallback error:", fallbackErr);
@@ -158,8 +164,8 @@ async function handleProxy(
           upstreamRes = await fetch(retryUrl, {
             method,
             headers: forwardHeaders,
-            body,
             cache: "no-store",
+            signal: AbortSignal.timeout(45000),
           });
         } catch (retryErr) {
           console.error("Direct Render fallback failed:", retryErr);
@@ -206,6 +212,7 @@ async function handleProxy(
       resHeaders.set("Accept-Ranges", upAcceptRanges);
     }
     resHeaders.set("Content-Length", String(resData.byteLength));
+    resHeaders.set("X-Content-Type-Options", "nosniff");
 
     if (
       upstreamRes.ok &&
@@ -275,8 +282,9 @@ export async function OPTIONS(req: NextRequest) {
   const allowedOrigins = [
     "https://gazaeduhub.com",
     "https://www.gazaeduhub.com",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
+    ...(process.env.NODE_ENV !== "production"
+      ? ["http://localhost:3000", "http://127.0.0.1:3000"]
+      : []),
   ];
 
   if (!allowedOrigins.includes(origin)) {
