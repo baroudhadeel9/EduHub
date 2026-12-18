@@ -7,7 +7,7 @@ import {
   getAdminDuesApi,
   settleMemberDuesApi,
   getAdminPaymentProofsApi,
-  toggleMemberDuesUnlockApi,
+  toggleMemberBookingBlockApi,
   MemberDueItem,
   GetAdminDuesResponse,
   DuesPaymentProofAdminItem,
@@ -67,25 +67,36 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingProofs, setPendingProofs] = useState<DuesPaymentProofAdminItem[]>([]);
   const [focusedProof, setFocusedProof] = useState<DuesPaymentProofAdminItem | null>(null);
-  const [unlockModalMember, setUnlockModalMember] = useState<MemberDueItem | null>(null);
-  const [togglingUnlock, setTogglingUnlock] = useState(false);
+  const [blockModalMember, setBlockModalMember] = useState<MemberDueItem | null>(null);
+  const [blockReason, setBlockReason] = useState("");
+  const [togglingBlock, setTogglingBlock] = useState(false);
 
-  const handleConfirmUnlockToggle = async () => {
-    if (!unlockModalMember || togglingUnlock) return;
-    const shouldUnlock = !unlockModalMember.is_dues_override;
-    setTogglingUnlock(true);
+  const openBlockModal = (member: MemberDueItem) => {
+    setBlockModalMember(member);
+    setBlockReason(member.booking_block_reason || (member.due_amount > 0 ? "تراكم مستحقات مالية" : ""));
+  };
+
+  const handleConfirmBlockToggle = async () => {
+    if (!blockModalMember || togglingBlock) return;
+    const shouldBlock = !blockModalMember.booking_blocked;
+    setTogglingBlock(true);
     setActionError(null);
     setActionSuccess(null);
     try {
-      const res = await toggleMemberDuesUnlockApi(unlockModalMember.id, shouldUnlock);
+      const res = await toggleMemberBookingBlockApi(
+        blockModalMember.id,
+        shouldBlock,
+        shouldBlock ? blockReason.trim() : undefined
+      );
       setActionSuccess(res.message);
-      setUnlockModalMember(null);
+      setBlockModalMember(null);
+      setBlockReason("");
       await fetchDues();
       setTimeout(() => setActionSuccess(null), 6000);
     } catch (err: unknown) {
-      setActionError(err instanceof Error ? err.message : "تعذر تحديث حالة فتح الأسبوع.");
+      setActionError(err instanceof Error ? err.message : "تعذر تحديث حالة منع الحجز.");
     } finally {
-      setTogglingUnlock(false);
+      setTogglingBlock(false);
     }
   };
 
@@ -658,15 +669,19 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
                                   </span>
                                 )}
                               </div>
-                              {!isExternal && member.is_dues_override ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
-                                  <Unlock className="w-2.5 h-2.5" />
-                                  <span>{isRTL ? "مفتوح بدون تسوية" : "Unlocked (Keep Debt)"}</span>
-                                </span>
-                              ) : !isExternal && member.is_dues_locked ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                                  <Lock className="w-2.5 h-2.5" />
-                                  <span>{isRTL ? "الأسبوع مقفول للسداد" : "Week Locked"}</span>
+                              {!isExternal && member.booking_blocked ? (
+                                <span
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 max-w-[200px]"
+                                  title={member.booking_block_reason || undefined}
+                                >
+                                  <Lock className="w-2.5 h-2.5 shrink-0" />
+                                  <span className="truncate">
+                                    {isRTL
+                                      ? member.booking_block_reason
+                                        ? `ممنوع: ${member.booking_block_reason}`
+                                        : "ممنوع من الحجز"
+                                      : "Booking Blocked"}
+                                  </span>
                                 </span>
                               ) : null}
                             </div>
@@ -723,35 +738,35 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
                                 {!isExternal && (
                                   <button
                                     type="button"
-                                    onClick={() => setUnlockModalMember(member)}
+                                    onClick={() => openBlockModal(member)}
                                     className={`px-2.5 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer active:scale-95 flex items-center gap-1 border shadow-2xs ${
-                                      member.is_dues_override
-                                        ? "bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200"
-                                        : "bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-200"
+                                      member.booking_blocked
+                                        ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200"
+                                        : "bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200"
                                     }`}
                                     title={
-                                      member.is_dues_override
+                                      member.booking_blocked
                                         ? isRTL
-                                          ? "إعادة تفعيل قفل المستحقات على العضو"
-                                          : "Re-enable dues lock"
+                                          ? "رفع المنع والسماح للعضو بالحجز مجدداً"
+                                          : "Unblock member booking"
                                         : isRTL
-                                        ? "فتح الرصيد الأسبوعي للعضو بدون تسوية المستحقات"
-                                        : "Unlock week without settling debt"
+                                        ? "منع العضو من الحجز مع كتابة السبب"
+                                        : "Block member from booking with a reason"
                                     }
                                   >
-                                    {member.is_dues_override ? (
-                                      <Lock className="w-3.5 h-3.5" />
-                                    ) : (
+                                    {member.booking_blocked ? (
                                       <Unlock className="w-3.5 h-3.5" />
+                                    ) : (
+                                      <Lock className="w-3.5 h-3.5" />
                                     )}
                                     <span>
-                                      {member.is_dues_override
+                                      {member.booking_blocked
                                         ? isRTL
-                                          ? "إعادة القفل"
-                                          : "Re-lock"
+                                          ? "رفع المنع"
+                                          : "Unblock"
                                         : isRTL
-                                        ? "فتح بدون تسوية"
-                                        : "Unlock Week"}
+                                        ? "منع الحجز"
+                                        : "Block"}
                                     </span>
                                   </button>
                                 )}
@@ -911,16 +926,20 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
         isRTL={isRTL}
       />
 
-      {/* -- Unlock Week Without Settlement Modal -- */}
-      {unlockModalMember && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
+      {/* -- Manual Admin Booking Block / Unblock Modal -- */}
+      {blockModalMember && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150"
+          onClick={() => !togglingBlock && setBlockModalMember(null)}
+        >
           <div
             dir={dir}
             className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 relative space-y-4"
+            onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
-              onClick={() => !togglingUnlock && setUnlockModalMember(null)}
+              onClick={() => !togglingBlock && setBlockModalMember(null)}
               className="absolute top-4 end-4 p-1 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -929,81 +948,107 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
             <div className="flex items-center gap-3">
               <div
                 className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border ${
-                  unlockModalMember.is_dues_override
-                    ? "bg-amber-50 text-amber-700 border-amber-200"
-                    : "bg-indigo-50 text-indigo-700 border-indigo-200"
+                  blockModalMember.booking_blocked
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    : "bg-rose-50 text-rose-700 border-rose-200"
                 }`}
               >
-                {unlockModalMember.is_dues_override ? (
-                  <Lock className="w-5 h-5" />
-                ) : (
+                {blockModalMember.booking_blocked ? (
                   <Unlock className="w-5 h-5" />
+                ) : (
+                  <Lock className="w-5 h-5" />
                 )}
               </div>
               <div>
                 <h3 className="text-base sm:text-lg font-black text-brand-navy">
-                  {unlockModalMember.is_dues_override
+                  {blockModalMember.booking_blocked
                     ? isRTL
-                      ? "إعادة قفل الرصيد للمستحقات"
-                      : "Re-enable Dues Lock"
+                      ? "رفع منع الحجز عن العضو"
+                      : "Unblock Member Booking"
                     : isRTL
-                    ? "فتح الأسبوع بدون تسوية المستحقات"
-                    : "Unlock Week Without Settling"}
+                    ? "منع العضو من الحجز"
+                    : "Block Member from Booking"}
                 </h3>
-                <p className="text-xs text-slate-500 font-semibold">{unlockModalMember.name}</p>
+                <p className="text-xs text-slate-500 font-semibold">{blockModalMember.name}</p>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 leading-relaxed space-y-1.5">
-              {unlockModalMember.is_dues_override ? (
+            {blockModalMember.booking_blocked ? (
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 leading-relaxed space-y-1.5">
                 <p>
                   {isRTL
-                    ? `سيتم إعادة تفعيل القفل على (${unlockModalMember.name}) بحيث لا يفتح له الأسبوع وحجز المقاعد إلا بعد سداد (${unlockModalMember.due_amount} شيكل).`
-                    : `Dues lock will be re-applied for ${unlockModalMember.name} until ${unlockModalMember.due_amount} NIS is settled.`}
+                    ? `سيتم رفع المنع عن (${blockModalMember.name}) ليتمكن من حجز المقاعد مباشرة، مع بقاء أي مستحقات مالية مسجلة عليه كما هي.`
+                    : `Booking access will be restored for ${blockModalMember.name} while keeping any recorded dues unchanged.`}
                 </p>
-              ) : (
-                <p>
+                {blockModalMember.booking_block_reason && (
+                  <p className="font-bold text-rose-700">
+                    {isRTL ? `السبب السابق: ${blockModalMember.booking_block_reason}` : `Previous reason: ${blockModalMember.booking_block_reason}`}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-xs text-slate-600 leading-relaxed">
                   {isRTL
-                    ? `سيتم فتح الرصيد الأسبوعي وإتاحة حجز المقاعد للعضو (${unlockModalMember.name}) الآن، مع الإبقاء على المستحقات المالية (${unlockModalMember.due_amount} شيكل) مسجلة عليه في النظام دون تسوية.`
-                    : `This unlocks ${unlockModalMember.name}'s weekly quota and desk booking while keeping the ${unlockModalMember.due_amount} NIS debt on their account.`}
+                    ? "اكتب سبب منع العضو من الحجز (مثلاً: تراكم مستحقات مالية، غياب متكرر، أو أي سبب إداري). سيظهر السبب للطالب مباشرة."
+                    : "Enter a reason for blocking this member from booking. The member will see this reason."}
                 </p>
-              )}
-            </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {["تراكم مستحقات مالية", "غياب متكرر عن الحجوزات", "مراجعة إدارية"].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setBlockReason(preset)}
+                      className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 cursor-pointer transition-colors"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows={3}
+                  value={blockReason}
+                  onChange={(e) => setBlockReason(e.target.value)}
+                  placeholder={isRTL ? "اكتب سبب المنع هنا..." : "Write reason here..."}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15"
+                />
+              </div>
+            )}
 
             <div className="flex items-center gap-2 pt-1">
               <button
                 type="button"
-                disabled={togglingUnlock}
-                onClick={() => setUnlockModalMember(null)}
+                disabled={togglingBlock}
+                onClick={() => setBlockModalMember(null)}
                 className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
               >
                 {isRTL ? "إلغاء" : "Cancel"}
               </button>
               <button
                 type="button"
-                disabled={togglingUnlock}
-                onClick={handleConfirmUnlockToggle}
+                disabled={togglingBlock}
+                onClick={handleConfirmBlockToggle}
                 className={`flex-1 py-2.5 rounded-xl text-white text-xs font-extrabold shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 ${
-                  unlockModalMember.is_dues_override
-                    ? "bg-amber-600 hover:bg-amber-700"
-                    : "bg-indigo-600 hover:bg-indigo-700"
+                  blockModalMember.booking_blocked
+                    ? "bg-emerald-600 hover:bg-emerald-700"
+                    : "bg-rose-600 hover:bg-rose-700"
                 }`}
               >
-                {togglingUnlock ? (
+                {togglingBlock ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
-                ) : unlockModalMember.is_dues_override ? (
-                  <Lock className="w-4 h-4" />
-                ) : (
+                ) : blockModalMember.booking_blocked ? (
                   <Unlock className="w-4 h-4" />
+                ) : (
+                  <Lock className="w-4 h-4" />
                 )}
                 <span>
-                  {unlockModalMember.is_dues_override
+                  {blockModalMember.booking_blocked
                     ? isRTL
-                      ? "تأكيد إعادة القفل"
-                      : "Confirm Re-lock"
+                      ? "تأكيد رفع المنع"
+                      : "Confirm Unblock"
                     : isRTL
-                    ? "نعم، فتح بدون تسوية"
-                    : "Yes, Unlock Week"}
+                    ? "تأكيد منع الحجز"
+                    : "Confirm Block"}
                 </span>
               </button>
             </div>

@@ -93,6 +93,8 @@ export interface MemberRecord {
   isStopped?: boolean;
   isDuesLocked?: boolean;
   isDuesOverride?: boolean;
+  bookingBlocked?: boolean;
+  bookingBlockReason?: string | null;
   weeklyBreakdown?: WeeklyBreakdownItem[];
   history: BookingHistoryItem[];
   registration?: MemberRegistrationDetails;

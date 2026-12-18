@@ -12,7 +12,7 @@ import {
   updateAdminMemberApi,
   sendSingleSmsApi,
 } from "@/services/applications";
-import { settleMemberDuesApi, toggleMemberDuesUnlockApi } from "@/services/dues";
+import { settleMemberDuesApi, toggleMemberBookingBlockApi } from "@/services/dues";
 import {
   createAdminMemberAchievementApi,
   deleteAdminMemberAchievementApi,
@@ -110,6 +110,8 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
             isStopped: Boolean(details.is_stopped ?? details.is_renewal_due),
             isDuesLocked: Boolean(details.is_dues_locked),
             isDuesOverride: Boolean(details.is_dues_override),
+            bookingBlocked: Boolean(details.booking_blocked ?? details.bookingBlocked),
+            bookingBlockReason: (details.booking_block_reason ?? details.bookingBlockReason ?? null) as string | null,
             weeklyBreakdown: Array.isArray(details.weekly_breakdown) ? details.weekly_breakdown : undefined,
             registration: details.registration || undefined,
             achievements: details.achievements || [],
@@ -141,6 +143,8 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
               isStopped: Boolean(rawFound.is_stopped ?? rawFound.is_renewal_due),
               isDuesLocked: Boolean(rawFound.is_dues_locked),
               isDuesOverride: Boolean(rawFound.is_dues_override),
+              bookingBlocked: Boolean(rawFound.booking_blocked ?? rawFound.bookingBlocked),
+              bookingBlockReason: (rawFound.booking_block_reason ?? rawFound.bookingBlockReason ?? null) as string | null,
               weeklyBreakdown: Array.isArray(rawFound.weekly_breakdown) ? rawFound.weekly_breakdown : undefined,
               achievements: (rawFound.achievements as MemberRecord["achievements"]) || [],
               achievementsCount: Number(rawFound.achievementsCount ?? ((rawFound.achievements as unknown[])?.length ?? 0)),
@@ -814,15 +818,14 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
                 setInitialAdjustWeek(weekNum);
                 setAdjustHoursModalOpen(true);
               }}
-              onToggleDuesUnlock={async (shouldUnlock) => {
-                const res = await toggleMemberDuesUnlockApi(member.id, shouldUnlock);
+              onToggleBookingBlock={async (shouldBlock, reason) => {
+                const res = await toggleMemberBookingBlockApi(member.id, shouldBlock, reason);
                 setMember((prev) =>
                   prev
                     ? {
                         ...prev,
-                        isDuesLocked: Boolean(res.data?.is_dues_locked),
-                        isDuesOverride: Boolean(res.data?.is_dues_override),
-                        weeklyRemaining: res.data?.weekly_remaining_hours ?? prev.weeklyRemaining,
+                        bookingBlocked: Boolean(res.data?.booking_blocked),
+                        bookingBlockReason: res.data?.booking_block_reason ?? null,
                       }
                     : prev
                 );

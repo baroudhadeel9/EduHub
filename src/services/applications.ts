@@ -583,6 +583,10 @@ export interface MemberData {
   isDuesLocked?: boolean;
   isDuesOverride?: boolean;
   hasUnpaidDues?: boolean;
+  bookingBlocked?: boolean;
+  booking_blocked?: boolean;
+  bookingBlockReason?: string | null;
+  booking_block_reason?: string | null;
   isRenewalDue?: boolean;
   weeklyBreakdown?: WeeklyBreakdownItem[];
   paymentInstructions?: DuesPaymentInstructions;

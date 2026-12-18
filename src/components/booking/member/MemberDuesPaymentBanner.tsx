@@ -78,28 +78,18 @@ export default function MemberDuesPaymentBanner({
       ? paymentInstructions.channels
       : DEFAULT_CHANNELS;
 
-  const headlineText = isDuesLocked
+  const headlineText = hasDues
     ? isRTL
-      ? "لا يمكن فتح الأسبوع الثاني — عليك مستحقات مالية"
-      : "Week 2 Locked — Unpaid Dues Required"
-    : isDuesOverride && hasDues
-    ? isRTL
-      ? "تم فتح الأسبوع مؤقتاً من الإدارة — يرجى تسديد المستحقات"
-      : "Temporarily Unlocked by Admin — Dues Still Owed"
-    : hasDues
-    ? isRTL
-      ? "عليك مستحقات مالية — يرجى السداد قبل بدء الأسبوع الثاني (السبت)"
-      : "Outstanding Dues — Pay Before Saturday Week 2"
+      ? "عليك مستحقات مالية — يرجى السداد وإرفاق الإشعار"
+      : "Outstanding Dues — Pay & Upload Receipt"
     : isRTL
     ? "بوابة الدفع وإرفاق إشعارات السداد"
     : "Payment Channels & Receipt Upload";
 
-  const subText = hasDues || isDuesLocked
+  const subText = hasDues
     ? isRTL
-      ? paymentInstructions?.message_ar ||
-        "يرجى تسديد مستحقات التي عليكم ليتم فتح الرصيد الأسبوعي تلقائياً"
-      : paymentInstructions?.message_en ||
-        "Please settle your outstanding dues so your weekly quota opens automatically."
+      ? "يمكنك التحويل عبر أحد الأرقام أدناه ثم إرفاق صورة إشعار الدفع لتتم مراجعته من الإدارة."
+      : "Transfer via one of the channels below and upload your receipt for admin review."
     : isRTL
     ? "أرقام التحويل المعتمدة ثابتة هنا دائماً — يمكنك إرفاق صورة إشعار الدفع في أي وقت."
     : "Official payment numbers are always available here — upload a receipt anytime.";

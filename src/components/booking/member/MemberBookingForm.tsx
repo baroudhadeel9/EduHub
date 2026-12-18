@@ -40,6 +40,8 @@ export interface MemberBookingFormProps {
   bookingWarning: string | null;
   isDuesLocked?: boolean;
   isDuesOverride?: boolean;
+  bookingBlocked?: boolean;
+  bookingBlockReason?: string | null;
   dueAmount?: number;
   weeklyBreakdown?: WeeklyBreakdownItem[];
   onSubmit: (e: React.FormEvent) => void;
@@ -79,46 +81,30 @@ export default function MemberBookingForm({
   bookingError,
   bookingSuccess,
   bookingWarning,
-  isDuesLocked = false,
-  isDuesOverride = false,
-  dueAmount = 0,
-  weeklyBreakdown,
+  bookingBlocked = false,
+  bookingBlockReason = null,
   onSubmit,
   isRTL,
   bp,
 }: MemberBookingFormProps) {
   const activeRoom = availableRooms.find((r) => r.id === selectedRoomId) || availableRooms[0];
 
-  const isSelectedDateWeek2Locked =
-    dueAmount > 0 &&
-    !isDuesOverride &&
-    Boolean(
-      isDuesLocked ||
-        (weeklyBreakdown &&
-          weeklyBreakdown.some(
-            (w) =>
-              w.week_number >= 2 &&
-              bookingDate >= w.start_date &&
-              bookingDate < w.end_date
-          ))
-    );
-
   return (
     <form onSubmit={onSubmit} className="space-y-5 pt-2">
-      {isSelectedDateWeek2Locked && (
+      {bookingBlocked && (
         <div className="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-rose-950 text-xs font-bold flex items-start gap-2.5 shadow-2xs">
           <Lock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <div className="font-black text-rose-900">
               {isRTL
-                ? `لا يمكن فتح الأسبوع الثاني، عليك مستحقات مالية بقيمة ${dueAmount} شيكل`
-                : `Week 2 is locked — ${dueAmount} NIS dues unpaid`}
+                ? "تم منعك مؤقتاً من حجز المقاعد من قبل الإدارة"
+                : "Your booking access has been temporarily blocked by Admin"}
             </div>
-            <p className="font-semibold text-rose-800/90 leading-relaxed">
-              {isRTL
-                ? "يرجى تسديد مستحقات التي عليكم ليتم فتح الرصيد الأسبوعي تلقائياً وإرفاق صورة إشعار الدفع من صندوق الدفع أعلى الصفحة (جوال بي 0595658536 • بال بي 0567480870 • بنك فلسطين 0567480870)."
-                : "Please pay your dues and attach your payment receipt photo in the payment section above."}
-            </p>
+            {bookingBlockReason && (
+              <p className="font-semibold text-rose-800/95 leading-relaxed">
+                {isRTL ? `السبب: ${bookingBlockReason}` : `Reason: ${bookingBlockReason}`}
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -592,14 +578,19 @@ export default function MemberBookingForm({
       {/* Submit Direct Booking */}
       <button
         type="submit"
-        disabled={!bookingDate || !selectedSeat || bookingLoading || Boolean(activeRoom?.is_closed)}
+        disabled={!bookingDate || !selectedSeat || bookingLoading || Boolean(activeRoom?.is_closed) || bookingBlocked}
         className={`w-full py-3.5 rounded-2xl text-sm sm:text-base font-bold text-white transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer ${
-          !bookingDate || !selectedSeat || bookingLoading || Boolean(activeRoom?.is_closed)
+          !bookingDate || !selectedSeat || bookingLoading || Boolean(activeRoom?.is_closed) || bookingBlocked
             ? "bg-slate-400 cursor-not-allowed"
             : "bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98]"
         }`}
       >
-        {bookingLoading ? (
+        {bookingBlocked ? (
+          <>
+            <Lock className="w-5 h-5 text-rose-100" />
+            <span>{isRTL ? "الحجز موقوف مؤقتاً من قبل الإدارة" : "Booking blocked by Admin"}</span>
+          </>
+        ) : bookingLoading ? (
           <>
             <Loader2 className="w-5 h-5 animate-spin" />
             <span>{isRTL ? "جاري تأكيد الحجز..." : "Confirming reservation..."}</span>

@@ -56,6 +56,11 @@ const mergeQuotaIntoMember = (prev: MemberData, q: Record<string, unknown>): Mem
     isDuesLocked: (q.is_dues_locked as boolean | undefined) ?? prev.isDuesLocked,
     isDuesOverride: (q.is_dues_override as boolean | undefined) ?? prev.isDuesOverride,
     hasUnpaidDues: (q.has_unpaid_dues as boolean | undefined) ?? prev.hasUnpaidDues,
+    bookingBlocked: (q.booking_blocked as boolean | undefined) ?? prev.bookingBlocked,
+    bookingBlockReason:
+      q.booking_block_reason !== undefined
+        ? (q.booking_block_reason as string | null)
+        : prev.bookingBlockReason,
     isRenewalDue: (q.is_renewal_due as boolean | undefined) ?? prev.isRenewalDue,
     weeklyBreakdown: Array.isArray(q.weekly_breakdown)
       ? (q.weekly_breakdown as MemberData["weeklyBreakdown"])
@@ -706,6 +711,8 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
               bookingWarning={bookingWarning}
               isDuesLocked={memberData?.isDuesLocked}
               isDuesOverride={memberData?.isDuesOverride}
+              bookingBlocked={Boolean(memberData?.bookingBlocked ?? memberData?.booking_blocked)}
+              bookingBlockReason={memberData?.bookingBlockReason ?? memberData?.booking_block_reason ?? null}
               dueAmount={memberData?.dueAmount}
               weeklyBreakdown={memberData?.weeklyBreakdown}
               onSubmit={handleMemberBookingSubmit}

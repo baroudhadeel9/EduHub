@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { AlertCircle, Clock, Lock, Unlock, Loader2, ShieldCheck } from "lucide-react";
+import { AlertCircle, Clock, Lock, Unlock, Loader2, X } from "lucide-react";
 import { MemberRecord } from "@/components/admin/members/data";
 import WeeklyQuotaBreakdown from "@/components/shared/WeeklyQuotaBreakdown";
 
@@ -10,7 +10,7 @@ interface MemberProfileDuesTabProps {
   percentage: number;
   isRTL: boolean;
   onOpenAdjustHours?: (weekNumber?: "all" | number) => void;
-  onToggleDuesUnlock?: (unlock: boolean) => Promise<void>;
+  onToggleBookingBlock?: (blocked: boolean, reason?: string) => Promise<void>;
 }
 
 export default function MemberProfileDuesTab({
@@ -18,17 +18,26 @@ export default function MemberProfileDuesTab({
   percentage,
   isRTL,
   onOpenAdjustHours,
-  onToggleDuesUnlock,
+  onToggleBookingBlock,
 }: MemberProfileDuesTabProps) {
-  const [togglingUnlock, setTogglingUnlock] = useState(false);
+  const [blockModalOpen, setBlockModalOpen] = useState(false);
+  const [blockReason, setBlockReason] = useState("");
+  const [togglingBlock, setTogglingBlock] = useState(false);
 
-  const handleToggleUnlock = async (shouldUnlock: boolean) => {
-    if (!onToggleDuesUnlock || togglingUnlock) return;
-    setTogglingUnlock(true);
+  const openModal = () => {
+    setBlockReason(member.bookingBlockReason || (member.dueAmount > 0 ? "تراكم مستحقات مالية" : ""));
+    setBlockModalOpen(true);
+  };
+
+  const handleConfirmBlock = async () => {
+    if (!onToggleBookingBlock || togglingBlock) return;
+    const shouldBlock = !member.bookingBlocked;
+    setTogglingBlock(true);
     try {
-      await onToggleDuesUnlock(shouldUnlock);
+      await onToggleBookingBlock(shouldBlock, shouldBlock ? blockReason.trim() : undefined);
+      setBlockModalOpen(false);
     } finally {
-      setTogglingUnlock(false);
+      setTogglingBlock(false);
     }
   };
 
@@ -40,32 +49,32 @@ export default function MemberProfileDuesTab({
             {isRTL ? "تفاصيل الحصة الشهرية والاستهلاك" : "Monthly Quota & Usage Details"}
           </h3>
           <div className="flex items-center flex-wrap gap-2">
-            {onToggleDuesUnlock && member.dueAmount > 0 && (member.isDuesLocked || member.isDuesOverride) && (
+            {onToggleBookingBlock && (
               <button
                 type="button"
-                disabled={togglingUnlock}
-                onClick={() => handleToggleUnlock(!member.isDuesOverride)}
+                disabled={togglingBlock}
+                onClick={openModal}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shadow-2xs active:scale-95 cursor-pointer disabled:opacity-50 ${
-                  member.isDuesOverride
-                    ? "bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200"
-                    : "bg-indigo-600 hover:bg-indigo-700 text-white"
+                  member.bookingBlocked
+                    ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200"
+                    : "bg-rose-600 hover:bg-rose-700 text-white"
                 }`}
               >
-                {togglingUnlock ? (
+                {togglingBlock ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : member.isDuesOverride ? (
-                  <Lock className="w-3.5 h-3.5" />
-                ) : (
+                ) : member.bookingBlocked ? (
                   <Unlock className="w-3.5 h-3.5" />
+                ) : (
+                  <Lock className="w-3.5 h-3.5" />
                 )}
                 <span>
-                  {member.isDuesOverride
+                  {member.bookingBlocked
                     ? isRTL
-                      ? "إعادة قفل المستحقات"
-                      : "Re-enable Dues Lock"
+                      ? "رفع منع الحجز"
+                      : "Unblock Booking"
                     : isRTL
-                    ? "فتح الأسبوع بدون تسوية"
-                    : "Unlock Week (Keep Dues)"}
+                    ? "منع من الحجز"
+                    : "Block from Booking"}
                 </span>
               </button>
             )}
@@ -83,28 +92,121 @@ export default function MemberProfileDuesTab({
           </div>
         </div>
 
-        {member.dueAmount > 0 && (member.isDuesLocked || member.isDuesOverride) && (
+        {member.bookingBlocked && (
+          <div className="p-3.5 rounded-xl border text-xs font-bold flex items-start gap-2.5 bg-rose-50/90 border-rose-200 text-rose-900">
+            <Lock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <div>
+                {isRTL
+                  ? "هذا العضو ممنوع حالياً من حجز المقاعد من قبل الإدارة."
+                  : "This member is currently blocked from booking by Admin."}
+              </div>
+              {member.bookingBlockReason && (
+                <div className="font-semibold text-rose-800">
+                  {isRTL ? `السبب: ${member.bookingBlockReason}` : `Reason: ${member.bookingBlockReason}`}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {blockModalOpen && (
           <div
-            className={`p-3.5 rounded-xl border text-xs font-bold flex items-center gap-2.5 ${
-              member.isDuesOverride
-                ? "bg-indigo-50/80 border-indigo-200 text-indigo-900"
-                : "bg-rose-50/90 border-rose-200 text-rose-900"
-            }`}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+            onClick={() => !togglingBlock && setBlockModalOpen(false)}
           >
-            {member.isDuesOverride ? (
-              <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0" />
-            ) : (
-              <Lock className="w-4 h-4 text-rose-600 shrink-0" />
-            )}
-            <span>
-              {member.isDuesOverride
-                ? isRTL
-                  ? `تم فتح الرصيد الأسبوعي لهذا العضو استثنائياً من الإدارة، وما زال عليه (${member.dueAmount} شيكل) غير مسددة.`
-                  : `Weekly quota is manually unlocked by Admin while ${member.dueAmount} NIS remains owed.`
-                : isRTL
-                ? `الحصة الأسبوعية الجديدة مقفولة حالياً لوجود مستحقات مالية (${member.dueAmount} شيكل) غير مسددة.`
-                : `New weekly quota is currently locked due to ${member.dueAmount} NIS unpaid dues.`}
-            </span>
+            <div
+              className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 p-6 space-y-4 animate-in zoom-in-95 duration-150"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                disabled={togglingBlock}
+                onClick={() => setBlockModalOpen(false)}
+                className="absolute top-4 end-4 p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <div className="flex items-center gap-3">
+                <div
+                  className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border ${
+                    member.bookingBlocked
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : "bg-rose-50 text-rose-700 border-rose-200"
+                  }`}
+                >
+                  {member.bookingBlocked ? <Unlock className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-[#0c2340]">
+                    {member.bookingBlocked
+                      ? isRTL ? "رفع منع الحجز" : "Unblock Member"
+                      : isRTL ? "منع العضو من الحجز" : "Block from Booking"}
+                  </h3>
+                  <p className="text-xs text-slate-500 font-semibold">{member.name}</p>
+                </div>
+              </div>
+
+              {member.bookingBlocked ? (
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  {isRTL
+                    ? "سيتم السماح للعضو بحجز المقاعد مجدداً مع الإبقاء على أي مستحقات مالية مسجلة كما هي."
+                    : "Member will be able to book seats again while any recorded dues remain unchanged."}
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    {["تراكم مستحقات مالية", "غياب متكرر عن الحجوزات", "مراجعة إدارية"].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setBlockReason(preset)}
+                        className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 cursor-pointer"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={blockReason}
+                    onChange={(e) => setBlockReason(e.target.value)}
+                    placeholder={isRTL ? "اكتب سبب المنع (سيظهر للطالب)..." : "Write reason (shown to member)..."}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15"
+                  />
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={togglingBlock}
+                  onClick={() => setBlockModalOpen(false)}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                >
+                  {isRTL ? "إلغاء" : "Cancel"}
+                </button>
+                <button
+                  type="button"
+                  disabled={togglingBlock}
+                  onClick={handleConfirmBlock}
+                  className={`flex-1 py-2.5 rounded-xl text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 ${
+                    member.bookingBlocked
+                      ? "bg-emerald-600 hover:bg-emerald-700"
+                      : "bg-rose-600 hover:bg-rose-700"
+                  }`}
+                >
+                  {togglingBlock ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                  <span>
+                    {member.bookingBlocked
+                      ? isRTL ? "تأكيد رفع المنع" : "Confirm Unblock"
+                      : isRTL ? "تأكيد المنع" : "Confirm Block"}
+                  </span>
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
