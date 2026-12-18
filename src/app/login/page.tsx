@@ -17,7 +17,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-slate-50 flex flex-col selection:bg-emerald-500 selection:text-white overflow-x-hidden w-full max-w-full" dir={isRTL ? "rtl" : "ltr"}>
       {/* ── Top Navigation Bar ── */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-2xs">
-        <div className="max-w-5xl mx-auto px-3.5 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between">
+        <div className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
           
           {/* Logo */}
           <Link
@@ -25,7 +25,7 @@ export default function LoginPage() {
             className="flex items-center gap-2 group transition-transform active:scale-95"
             aria-label="EduHub Gaza"
           >
-            <div className="relative h-10 w-36 shrink-0 transition-transform group-hover:scale-105">
+            <div className="relative h-9 w-32 sm:h-10 sm:w-36 shrink-0 transition-transform group-hover:scale-105">
               <Image
                 src="/images/logo.png"
                 alt="إديو هب غزة | EduHub Gaza"
@@ -78,7 +78,7 @@ export default function LoginPage() {
       </header>
 
       {/* ── Main Content: Clean Centered Layout (Single Card) ── */}
-      <main className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-10 flex flex-col justify-start sm:justify-center items-center min-w-0 overflow-x-hidden">
+      <main className="flex-1 w-full max-w-4xl mx-auto px-2.5 sm:px-6 lg:px-8 py-3 sm:py-8 flex flex-col justify-start sm:justify-center items-center min-w-0 overflow-x-hidden">
         <MemberBookingTab
           onApplyNewMember={() => {
             router.push("/join");

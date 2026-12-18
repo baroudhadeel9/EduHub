@@ -3,6 +3,7 @@
 import React from "react";
 import {
   Calendar,
+  ChevronDown,
   Clock,
   CheckCircle2,
   AlertCircle,
@@ -144,30 +145,15 @@ export default function MemberBookingForm({
       )}
 
       <div className="space-y-4">
-        {/* Important Attendance Rule Notice */}
-        <div className="p-3 sm:p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200/90 flex items-start gap-2.5 text-amber-950 text-xs">
-          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-          <div className="space-y-0.5">
-            <div className="font-extrabold text-amber-950">
-              {isRTL ? "تنبيه هام بشأن سياسة الحضور والالتزام:" : "Important Attendance Policy:"}
-            </div>
-            <p className="text-[11.5px] text-amber-900/90 leading-relaxed font-medium">
-              {isRTL
-                ? "يرجى الالتزام بالحضور في الموعد المحجوز. في حال عدم الحضور وتكرار الغياب لأكثر من 3 أيام خلال الشهر، سيتم إلغاء/توقيف عضويتك حفاظاً على حق باقي الأعضاء في الاستفادة من المقاعد."
-                : "Please adhere to your reserved schedule. Missing your reservations for more than 3 days in a month will result in membership suspension."}
-            </p>
-          </div>
-        </div>
-
         {/* 1. Date Selector */}
         <div>
-          <div className="flex items-center justify-between mb-1.5">
+          <div className="flex items-center justify-between gap-2 mb-1.5">
             <label htmlFor="member-booking-date" className="block text-xs font-bold text-slate-700 flex items-center gap-1.5">
               <Calendar className="w-4 h-4 text-emerald-600" />
               <span>{bp?.bookingDate || (isRTL ? "تاريخ اليوم المطلوب حجزه" : "Reservation Date")}</span>
             </label>
-            <span className="text-[11px] font-bold text-slate-400 font-mono">
-              {isRTL ? "الدوام: السبت – الخميس (الجمعة عطلة)" : "Sat – Thu (Fri Closed)"}
+            <span className="text-[10.5px] font-bold text-slate-400">
+              {isRTL ? "السبت – الخميس (الجمعة عطلة)" : "Sat – Thu (Fri Closed)"}
             </span>
           </div>
           <input
@@ -180,11 +166,11 @@ export default function MemberBookingForm({
               setBookingDate(e.target.value);
               setSelectedSeat(null);
             }}
-            className="w-full px-4 py-3 rounded-2xl border border-slate-200 hover:border-slate-300 text-sm font-bold outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all shadow-2xs bg-white text-slate-800"
+            className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 hover:border-slate-300 text-sm font-bold outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all shadow-2xs bg-white text-slate-800"
             required
           />
           {windowNotice && (
-            <div className="mt-2 p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-100 text-[11px] text-indigo-900 flex items-center gap-2 font-medium">
+            <div className="mt-1.5 px-3 py-2 rounded-xl bg-indigo-50/60 border border-indigo-100 text-[11px] text-indigo-900 flex items-center gap-2 font-medium">
               <Clock className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
               <span>{windowNotice}</span>
             </div>
@@ -192,7 +178,7 @@ export default function MemberBookingForm({
         </div>
 
         {/* 2. Flexible Hourly Time Range Selector */}
-        <div className="p-4 sm:p-5 rounded-3xl bg-white border border-slate-200/90 shadow-2xs space-y-3.5">
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <h4 className="text-xs sm:text-sm font-black text-slate-900 flex items-center gap-1.5">
@@ -586,6 +572,22 @@ export default function MemberBookingForm({
           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 hover:border-slate-300 text-sm outline-none focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all shadow-2xs bg-white"
         />
       </div>
+
+      {/* Collapsible Attendance Policy (reduces initial visual clutter) */}
+      <details className="group rounded-xl bg-amber-50/70 border border-amber-200/80 px-3 py-2 text-xs text-amber-950">
+        <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none flex items-center justify-between gap-2 font-bold text-amber-900">
+          <span className="flex items-center gap-1.5">
+            <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <span>{isRTL ? "تنبيه هام: سياسة الحضور والالتزام" : "Important: Attendance Policy"}</span>
+          </span>
+          <ChevronDown className="w-3.5 h-3.5 text-amber-700 transition-transform duration-200 group-open:rotate-180 shrink-0" />
+        </summary>
+        <p className="mt-1.5 text-[11px] text-amber-900/90 leading-relaxed font-medium">
+          {isRTL
+            ? "يرجى الالتزام بالحضور في الموعد المحجوز. في حال عدم الحضور وتكرار الغياب لأكثر من 3 أيام خلال الشهر، سيتم إلغاء/توقيف عضويتك حفاظاً على حق باقي الأعضاء في الاستفادة من المقاعد."
+            : "Please adhere to your reserved schedule. Missing your reservations for more than 3 days in a month will result in membership suspension."}
+        </p>
+      </details>
 
       {/* Submit Direct Booking */}
       <button

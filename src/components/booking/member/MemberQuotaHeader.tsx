@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Clock, KeyRound, LogOut, Trophy, LifeBuoy } from "lucide-react";
+import { CalendarDays, ChevronDown, Clock, KeyRound, LifeBuoy, LogOut, Trophy } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import type {
   DuesPaymentInstructions,
@@ -82,49 +82,49 @@ export default function MemberQuotaHeader({
   const bp = t.bookingPortal;
 
   return (
-    <div className="space-y-4 w-full min-w-0">
-      {/* Member Top Bar: Identity & Quota */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 p-3 sm:p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 w-full min-w-0">
-        <div className="flex items-center gap-3 w-full sm:w-auto min-w-0">
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-brand-navy to-slate-800 text-emerald-400 flex items-center justify-center font-black text-sm sm:text-base shadow-2xs ring-1 ring-emerald-500/20 shrink-0">
+    <div className="space-y-3 sm:space-y-4 w-full min-w-0">
+      {/* Slim Top Identity Strip */}
+      <div className="flex items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3 rounded-2xl bg-slate-50/90 border border-slate-200/80 w-full min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-brand-navy to-slate-800 text-emerald-400 flex items-center justify-center font-black text-sm shadow-2xs ring-1 ring-emerald-500/20 shrink-0">
             {(memberName || "M").charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
-            <h4 className="font-extrabold text-slate-900 text-sm sm:text-base truncate">
+            <div className="font-extrabold text-slate-900 text-xs sm:text-sm truncate">
               {memberName || (isRTL ? "عضو مسجل" : "Registered Member")}
-            </h4>
-            <p className="text-xs text-slate-500 font-mono mt-0.5 truncate">
+            </div>
+            <p className="text-[11px] text-slate-500 font-mono truncate">
               {memberEmail}
             </p>
           </div>
         </div>
 
-        <div className="w-full sm:w-auto flex items-center justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/60 shrink-0">
-          {/* Change Password Button */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={onOpenChangePassword}
-            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
+            className="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 text-[11px] sm:text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
             title={isRTL ? "تغيير كلمة المرور الخاصة بك" : "Change your password"}
           >
             <KeyRound className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            <span className="truncate">{isRTL ? "تغيير كلمة المرور" : "Change Password"}</span>
+            <span className="hidden sm:inline">{isRTL ? "تغيير كلمة المرور" : "Password"}</span>
+            <span className="sm:hidden">{isRTL ? "المرور" : "Pass"}</span>
           </button>
 
-          {/* Logout Button */}
           <button
             type="button"
             onClick={onLogout}
-            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-red-50 text-slate-600 hover:text-red-600 text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
+            className="flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-red-50 text-slate-600 hover:text-red-600 text-[11px] sm:text-xs font-bold transition-all cursor-pointer shadow-2xs active:scale-95"
             title={bp?.logoutTitle || (isRTL ? "تسجيل الخروج والعودة لشاشة الدخول" : "Log out")}
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">{bp?.logout || (isRTL ? "تسجيل خروج" : "Log out")}</span>
+            <span className="hidden sm:inline">{bp?.logout || (isRTL ? "تسجيل خروج" : "Log out")}</span>
+            <span className="sm:hidden">{isRTL ? "خروج" : "Exit"}</span>
           </button>
         </div>
       </div>
 
-      {/* ── Weekly & Monthly Quota Balance Bar ── */}
+      {/* ── Crisp Hero Quota Card ── */}
       {(() => {
         const hasWeekly = weeklyLimit !== undefined && weeklyLimit > 0;
         const activeLimit = hasWeekly ? weeklyLimit : monthlyLimit;
@@ -135,110 +135,129 @@ export default function MemberQuotaHeader({
           : hasWeekly
             ? (weeklyRemaining ?? Math.max(0, activeLimit - activeUsed))
             : hoursRemaining;
+        const pct = activeLimit > 0 ? Math.min(100, (activeUsed / activeLimit) * 100) : 0;
 
         return (
           <div
-            className={`p-3.5 sm:p-5 rounded-2xl border shadow-2xs w-full min-w-0 ${isLockedByAny
-                ? "bg-gradient-to-br from-rose-50/80 via-amber-50/40 to-white border-rose-200/90"
-                : "bg-gradient-to-br from-emerald-50/70 via-teal-50/40 to-white border-emerald-100/90"
+            className={`p-3.5 sm:p-4 rounded-2xl border shadow-2xs w-full min-w-0 space-y-2.5 ${isLockedByAny
+                ? "bg-gradient-to-br from-rose-50/85 via-amber-50/35 to-white border-rose-200/90"
+                : "bg-gradient-to-br from-emerald-50/75 via-teal-50/30 to-white border-emerald-200/80"
               }`}
           >
             {isStopped && (
-              <div className="mb-3 px-3 py-2 rounded-xl bg-rose-100/80 border border-rose-200 text-rose-900 text-xs font-extrabold">
+              <div className="px-3 py-2 rounded-xl bg-rose-100/85 border border-rose-200 text-rose-900 text-xs font-extrabold">
                 {isRTL
-                  ? "توقفت الحصة التلقائية بانتهاء الـ 4 أسابيع — بانتظار موافقة الإدارة على التجديد الشهري."
-                  : "4-week cycle ended — Weekly renewal stopped pending Admin monthly approval."}
+                  ? "توقفت الحصة التلقائية بانتهاء الـ 4 أسابيع — بانتظار موافقة الإدارة على التجديد."
+                  : "4-week cycle ended — Weekly renewal paused pending Admin approval."}
               </div>
             )}
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2 min-w-0">
                 <Clock className={`w-4 h-4 shrink-0 ${isLockedByAny ? "text-rose-600" : "text-emerald-700"}`} />
                 <span className="text-xs sm:text-sm font-extrabold text-brand-navy leading-snug">
                   {hasWeekly
                     ? isRTL
-                      ? `الأسبوع ${currentWeek ?? 1} من ${totalWeeks ?? 4}: استخدمت ${activeUsed} من ${activeLimit} ساعات`
-                      : `Week ${currentWeek ?? 1} of ${totalWeeks ?? 4}: Used ${activeUsed} of ${activeLimit} hours`
+                      ? `الأسبوع ${currentWeek ?? 1} من ${totalWeeks ?? 4} • استخدمت ${activeUsed} / ${activeLimit} س`
+                      : `Week ${currentWeek ?? 1} of ${totalWeeks ?? 4} • ${activeUsed} / ${activeLimit}h used`
                     : isRTL
-                      ? `استخدمت ${hoursUsed} من ${monthlyLimit} ساعة في الدورة الشهرية الحالية`
-                      : `Used ${hoursUsed} of ${monthlyLimit} hours in current cycle`}
+                      ? `استخدمت ${hoursUsed} / ${monthlyLimit} ساعة`
+                      : `${hoursUsed} / ${monthlyLimit}h used`}
                 </span>
               </div>
               <span
-                className={`text-xs sm:text-sm font-bold bg-white/95 px-3 py-1 rounded-full border shadow-2xs self-start sm:self-auto shrink-0 ${isStopped
+                className={`text-xs font-extrabold bg-white px-2.5 py-1 rounded-full border shadow-2xs shrink-0 ${isLockedByAny
                     ? "text-rose-700 border-rose-200"
-                    : "text-emerald-800 border-emerald-200/80"
+                    : "text-emerald-800 border-emerald-200/90"
                   }`}
               >
                 {isRTL
-                  ? `المتبقي هذا الأسبوع: ${activeRemaining} ${activeRemaining >= 3 && activeRemaining <= 10 ? "ساعات" : "ساعة"}`
-                  : `Weekly left: ${activeRemaining}h`}
+                  ? `المتبقي: ${activeRemaining} ${activeRemaining >= 3 && activeRemaining <= 10 ? "ساعات" : "ساعة"}`
+                  : `${activeRemaining}h left`}
               </span>
             </div>
 
             {/* Progress Bar */}
             <div className="w-full bg-emerald-100/80 h-2 rounded-full overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all duration-500 ${isStopped ? "bg-rose-500" : "bg-gradient-to-r from-emerald-600 to-teal-500"
+                className={`h-full rounded-full transition-all duration-500 ${isLockedByAny ? "bg-rose-500" : "bg-gradient-to-r from-emerald-600 to-teal-500"
                   }`}
-                style={{ width: `${Math.min(100, activeLimit > 0 ? (activeUsed / activeLimit) * 100 : 0)}%` }}
+                style={{ width: `${pct}%` }}
               />
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] text-slate-500 mt-2.5 font-medium">
+            {/* Compact Single-Line Cycle Stats */}
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-500 font-semibold">
               <span>
                 {isRTL
-                  ? `إجمالي الشهر (${totalWeeks ?? 4} أسابيع): ${hoursUsed} / ${monthlyLimit} ساعة • الحد اليومي: ${dailyLimit}س`
-                  : `Monthly total (${totalWeeks ?? 4} wks): ${hoursUsed} / ${monthlyLimit}h • Daily max: ${dailyLimit}h`}
+                  ? `الشهر: ${hoursUsed} / ${monthlyLimit} س • الحد اليومي: ${dailyLimit} س`
+                  : `Month: ${hoursUsed} / ${monthlyLimit}h • Daily: ${dailyLimit}h`}
               </span>
               {!isStopped && weekEndDate ? (
-                <span className="text-emerald-800 font-bold flex items-center gap-1">
-                  <span>
-                    {isRTL
-                      ? `يتجدد الأسبوع القادم: ${weekEndDate} ${daysUntilWeekReset !== undefined ? `(بعد ${daysUntilWeekReset} ${daysUntilWeekReset === 1 ? "يوم" : "أيام"})` : ""}`
-                      : `Next week reset: ${weekEndDate} ${daysUntilWeekReset !== undefined ? `(${daysUntilWeekReset}d left)` : ""}`}
-                  </span>
+                <span className="text-emerald-800 font-bold">
+                  {isRTL
+                    ? `الأسبوع القادم: ${weekEndDate.slice(5)}${daysUntilWeekReset !== undefined ? ` (بعد ${daysUntilWeekReset} ${daysUntilWeekReset === 1 ? "يوم" : "أيام"})` : ""}`
+                    : `Next week: ${weekEndDate.slice(5)}${daysUntilWeekReset !== undefined ? ` (${daysUntilWeekReset}d)` : ""}`}
                 </span>
               ) : renewalDate ? (
-                <span className="text-rose-700 font-bold flex items-center gap-1">
-                  <span>
-                    {isRTL
-                      ? `انتهى الشهر: ${renewalDate} (بانتظار موافقة الأدمن)`
-                      : `Month ended: ${renewalDate} (Admin approval needed)`}
-                  </span>
+                <span className="text-rose-700 font-bold">
+                  {isRTL ? `انتهى الشهر: ${renewalDate}` : `Ended: ${renewalDate}`}
                 </span>
               ) : null}
             </div>
 
-            <WeeklyQuotaBreakdown
-              weeks={weeklyBreakdown}
-              weeklyLimit={weeklyLimit ?? (monthlyLimit >= 32 ? 8 : 6)}
-              isRTL={isRTL}
-              compact={false}
-              showPolicyNotice
-              perspective="member"
-            />
-
-            <MemberDuesPaymentBanner
-              dueAmount={dueAmount ?? 0}
-              extraHours={extraHours ?? 0}
-              isDuesLocked={Boolean(isDuesLocked)}
-              isDuesOverride={Boolean(isDuesOverride)}
-              paymentInstructions={paymentInstructions}
-              latestPaymentProof={latestPaymentProof}
-              isRTL={isRTL}
-              onProofUploaded={onPaymentProofUploaded}
-            />
+            {/* Collapsible 4-Week Breakdown & Policy (on-demand disclosure reduces visual noise) */}
+            {((Array.isArray(weeklyBreakdown) && weeklyBreakdown.length > 0) || hasWeekly) && (
+              <details className="group pt-1 border-t border-emerald-200/60">
+                <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none flex items-center justify-between gap-2 py-1 text-[11px] font-bold text-slate-600 hover:text-brand-navy transition-colors">
+                  <span className="flex items-center gap-1.5">
+                    <CalendarDays className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                    <span>{isRTL ? "تفاصيل الأسابيع (1–4) ونظام الساعات" : "4-Week Breakdown & Policy"}</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    {Array.isArray(weeklyBreakdown) && weeklyBreakdown.length > 0 && (
+                      <span className="hidden xs:inline-flex items-center gap-1 font-mono text-[10px]" dir="ltr">
+                        {weeklyBreakdown.map((w) => (
+                          <span
+                            key={w.week_number}
+                            className={`px-1.5 py-0.5 rounded-md border ${
+                              w.is_dues_locked
+                                ? "bg-rose-50 text-rose-700 border-rose-200"
+                                : w.status === "active"
+                                ? "bg-emerald-100/80 text-emerald-800 border-emerald-300 font-extrabold"
+                                : "bg-white/80 text-slate-500 border-slate-200"
+                            }`}
+                          >
+                            W{w.week_number}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-500 transition-transform duration-200 group-open:rotate-180" />
+                  </span>
+                </summary>
+                <div className="pt-2">
+                  <WeeklyQuotaBreakdown
+                    weeks={weeklyBreakdown}
+                    weeklyLimit={weeklyLimit ?? (monthlyLimit >= 32 ? 8 : 6)}
+                    isRTL={isRTL}
+                    compact={false}
+                    showPolicyNotice
+                    perspective="member"
+                  />
+                </div>
+              </details>
+            )}
           </div>
         );
       })()}
 
-      {/* Sub-Tabs: Responsive 2x2 Grid on Mobile and Flex Row on Desktop */}
-      <div className="p-1 sm:p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/80 grid grid-cols-2 sm:flex sm:items-center gap-1 sm:gap-1.5 w-full min-w-0">
+      {/* Sub-Tabs: Placed directly above workspace for quick above-the-fold navigation */}
+      <div className="p-1 bg-slate-100/90 rounded-2xl border border-slate-200/80 grid grid-cols-2 sm:flex sm:items-center gap-1 w-full min-w-0">
         <button
           type="button"
           onClick={() => onSelectSubView("book")}
-          className={`w-full sm:flex-1 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 min-w-0 ${memberSubView === "book"
+          className={`w-full sm:flex-1 px-2 sm:px-3 py-2 rounded-xl text-[11.5px] sm:text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 min-w-0 ${memberSubView === "book"
               ? "bg-brand-navy text-white shadow-xs"
               : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
             }`}
@@ -250,13 +269,13 @@ export default function MemberQuotaHeader({
         <button
           type="button"
           onClick={() => onSelectSubView("my_bookings")}
-          className={`w-full sm:flex-1 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 min-w-0 ${memberSubView === "my_bookings"
+          className={`w-full sm:flex-1 px-2 sm:px-3 py-2 rounded-xl text-[11.5px] sm:text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 min-w-0 ${memberSubView === "my_bookings"
               ? "bg-brand-navy text-white shadow-xs"
               : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
             }`}
         >
           <span className="truncate">{bp?.myBookings || (isRTL ? "حجوزاتي" : "My Bookings")}</span>
-          <span className={`w-5 h-5 rounded-full text-[10px] flex items-center justify-center font-bold shrink-0 ${memberSubView === "my_bookings"
+          <span className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-bold shrink-0 ${memberSubView === "my_bookings"
               ? "bg-emerald-500 text-white"
               : "bg-emerald-100 text-emerald-800"
             }`}>
@@ -266,7 +285,7 @@ export default function MemberQuotaHeader({
         <button
           type="button"
           onClick={() => onSelectSubView("achievements")}
-          className={`w-full sm:flex-1 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 min-w-0 ${memberSubView === "achievements"
+          className={`w-full sm:flex-1 px-2 sm:px-3 py-2 rounded-xl text-[11.5px] sm:text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 min-w-0 ${memberSubView === "achievements"
               ? "bg-brand-navy text-white shadow-xs"
               : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
             }`}
@@ -277,7 +296,7 @@ export default function MemberQuotaHeader({
         <button
           type="button"
           onClick={() => onSelectSubView("support")}
-          className={`w-full sm:flex-1 px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 min-w-0 ${memberSubView === "support"
+          className={`w-full sm:flex-1 px-2 sm:px-3 py-2 rounded-xl text-[11.5px] sm:text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 min-w-0 ${memberSubView === "support"
               ? "bg-brand-navy text-white shadow-xs"
               : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
             }`}
@@ -286,6 +305,18 @@ export default function MemberQuotaHeader({
           <span className="truncate">{bp?.supportTab || (isRTL ? "الدعم والمساعدة" : "Support")}</span>
         </button>
       </div>
+
+      {/* Permanent Payment Bar (Compact 1-row when clear, Auto-expanded when dues exist) */}
+      <MemberDuesPaymentBanner
+        dueAmount={dueAmount ?? 0}
+        extraHours={extraHours ?? 0}
+        isDuesLocked={Boolean(isDuesLocked)}
+        isDuesOverride={Boolean(isDuesOverride)}
+        paymentInstructions={paymentInstructions}
+        latestPaymentProof={latestPaymentProof}
+        isRTL={isRTL}
+        onProofUploaded={onPaymentProofUploaded}
+      />
     </div>
   );
 }

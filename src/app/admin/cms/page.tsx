@@ -87,6 +87,14 @@ export default function AdminCmsPage() {
   };
 
   const handleToggleVisibility = async (section: CmsSectionRecord) => {
+    if (section.is_visible && section.section_key === "hero") {
+      const confirmed = window.confirm(
+        isRTL
+          ? "هل أنت متأكد من إخفاء القسم الترحيبي الرئيسي (Hero) من الصفحة الرئيسية؟"
+          : "Are you sure you want to hide the main Hero section from the landing page?"
+      );
+      if (!confirmed) return;
+    }
     try {
       const updated = await toggleCmsVisibilityApi(section.section_key, !section.is_visible);
       replaceSection(updated);

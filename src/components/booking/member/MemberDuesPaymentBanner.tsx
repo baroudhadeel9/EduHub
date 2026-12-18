@@ -6,6 +6,7 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Copy,
   ImagePlus,
@@ -70,7 +71,7 @@ export default function MemberDuesPaymentBanner({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const showForm = hasDues || isDuesLocked || manualToggle;
+  const showPanel = hasDues || isDuesLocked || manualToggle;
 
   const channels =
     paymentInstructions?.channels && paymentInstructions.channels.length > 0
@@ -222,12 +223,12 @@ export default function MemberDuesPaymentBanner({
     : "bg-gradient-to-br from-slate-50 via-white to-emerald-50/50 border-slate-200/90 text-slate-800";
 
   return (
-    <div className={`mt-4 rounded-2xl border p-4 sm:p-5 space-y-4 shadow-xs transition-all ${containerTheme}`}>
-      {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-start gap-3">
+    <div className={`rounded-2xl border px-3.5 py-3 sm:px-4 sm:py-3.5 space-y-3 shadow-2xs transition-all ${containerTheme}`}>
+      {/* Header Row (Always visible; compact bar when balance is 0) */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <div
-            className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border shadow-2xs ${
+            className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 border ${
               isDuesLocked
                 ? "bg-rose-100 text-rose-700 border-rose-200"
                 : isDuesOverride && hasDues
@@ -248,12 +249,12 @@ export default function MemberDuesPaymentBanner({
             )}
           </div>
 
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h4 className="text-xs sm:text-sm font-black tracking-tight">{headlineText}</h4>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="text-xs sm:text-sm font-black tracking-tight">{headlineText}</span>
               {hasDues ? (
                 <span
-                  className={`text-[11px] font-black font-mono px-2.5 py-0.5 rounded-full border ${
+                  className={`text-[10.5px] font-black font-mono px-2 py-0.5 rounded-full border ${
                     isDuesLocked
                       ? "bg-rose-600 text-white border-rose-700"
                       : "bg-amber-100 text-amber-900 border-amber-300"
@@ -262,12 +263,19 @@ export default function MemberDuesPaymentBanner({
                   {dueAmount} ₪{extraHours > 0 ? ` (+${extraHours}س)` : ""}
                 </span>
               ) : (
-                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-                  {isRTL ? "0 ₪ — الرصيد خالص" : "0 NIS — Clear"}
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  {isRTL ? "0 ₪ خالص" : "0 NIS Clear"}
+                </span>
+              )}
+              {!showPanel && latestPaymentProof?.status === "pending" && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200">
+                  {isRTL ? "إشعار قيد المراجعة" : "Proof Pending"}
                 </span>
               )}
             </div>
-            <p className="text-[11.5px] font-semibold opacity-90 leading-relaxed">{subText}</p>
+            {(showPanel || hasDues || isDuesLocked) && (
+              <p className="text-[11px] font-semibold opacity-90 leading-relaxed mt-0.5">{subText}</p>
+            )}
           </div>
         </div>
 
@@ -275,146 +283,143 @@ export default function MemberDuesPaymentBanner({
           <button
             type="button"
             onClick={() => setManualToggle((prev) => !prev)}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-navy hover:bg-slate-800 text-white text-xs font-bold shadow-2xs transition-all cursor-pointer shrink-0 active:scale-95"
+            aria-expanded={showPanel}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-navy hover:bg-slate-800 text-white text-[11px] font-bold shadow-2xs transition-all cursor-pointer shrink-0 active:scale-95"
           >
             <Upload className="w-3.5 h-3.5 text-emerald-400" />
             <span>
-              {showForm
-                ? isRTL
-                  ? "إخفاء نموذج الإشعار"
-                  : "Hide Receipt Form"
-                : isRTL
-                ? "إرفاق إشعار دفع"
-                : "Upload Payment Receipt"}
+              {isRTL ? "الدفع / إرفاق إشعار" : "Pay / Upload Receipt"}
             </span>
+            <ChevronDown className={`w-3.5 h-3.5 text-slate-300 transition-transform duration-200 ${showPanel ? "rotate-180" : ""}`} />
           </button>
         )}
       </div>
 
-      {/* 3 Official Payment Channels */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        {channels.map((ch) => {
-          const isCopied = copiedKey === ch.key;
-          return (
-            <div
-              key={ch.key}
-              className="group flex items-center justify-between gap-2 bg-white border border-slate-200/90 hover:border-emerald-300 rounded-xl px-3.5 py-2.5 shadow-2xs transition-all"
-            >
-              <div className="min-w-0">
-                <div className="text-[11px] font-bold text-slate-500 flex items-center gap-1.5">
-                  {renderChannelIcon(ch.key)}
-                  <span className="truncate text-slate-700">{isRTL ? ch.label_ar : ch.label_en}</span>
-                </div>
-                <div className="text-xs sm:text-sm font-black font-mono text-[#0c2340] mt-0.5 tracking-wide" dir="ltr">
-                  {ch.number}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleCopy(ch.key, ch.number)}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition-colors shrink-0 border border-transparent hover:border-emerald-200"
-                title={isRTL ? "نسخ الرقم" : "Copy number"}
-              >
-                {isCopied ? (
-                  <>
-                    <Check className="w-3 h-3 text-emerald-600" />
-                    <span className="text-emerald-700">{isRTL ? "تم النسخ" : "Copied"}</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3 h-3" />
-                    <span>{isRTL ? "نسخ" : "Copy"}</span>
-                  </>
-                )}
-              </button>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Latest Proof Status Feedback */}
-      {latestPaymentProof && (
-        <div
-          className={`rounded-xl border px-3.5 py-2.5 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-2xs ${
-            latestPaymentProof.status === "pending"
-              ? "bg-white border-amber-300 text-amber-950"
-              : latestPaymentProof.status === "rejected"
-              ? "bg-white border-rose-300 text-rose-950"
-              : "bg-emerald-50/90 border-emerald-200 text-emerald-950"
-          }`}
-        >
-          <div className="flex items-start gap-2.5">
-            {latestPaymentProof.status === "pending" ? (
-              <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            ) : latestPaymentProof.status === "rejected" ? (
-              <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-            ) : (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-            )}
-            <div className="space-y-0.5">
-              <div className="font-extrabold">
-                {latestPaymentProof.status === "pending"
-                  ? isRTL
-                    ? `شكراً لدفعك، وسيتم مراجعة الإشعار من قبل الإدارة (${latestPaymentProof.payment_method_label})`
-                    : `Thank you for your payment — Receipt (${latestPaymentProof.payment_method_label}) is under administration review`
-                  : latestPaymentProof.status === "rejected"
-                  ? isRTL
-                    ? "تم رفض إشعار الدفع السابق — يرجى إرفاق صورة أوضح"
-                    : "Previous receipt rejected — Please upload a clearer photo"
-                  : isRTL
-                  ? `آخر إشعار دفع معتمد (${latestPaymentProof.payment_method_label})`
-                  : `Latest receipt approved (${latestPaymentProof.payment_method_label})`}
-              </div>
-              {latestPaymentProof.admin_note && (
-                <div className="text-[11px] font-semibold opacity-90">{latestPaymentProof.admin_note}</div>
-              )}
-            </div>
-          </div>
-
-          {latestPaymentProof.image_url && (
-            <a
-              href={latestPaymentProof.image_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[11px] font-bold text-emerald-800 hover:underline shrink-0"
-            >
-              {isRTL ? "عرض الإشعار ↗" : "View receipt ↗"}
-            </a>
-          )}
-        </div>
-      )}
-
       {successMsg && (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center gap-2">
+        <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{successMsg}</span>
         </div>
       )}
 
-      {/* Permanent / Inline Receipt Upload Box */}
-      {showForm && (
-        <form
-          onSubmit={handleSubmit}
-          className="bg-white rounded-2xl border border-slate-200/90 p-4 space-y-3.5 text-slate-800 shadow-xs"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h5 className="text-xs sm:text-sm font-black text-[#0c2340] flex items-center gap-2">
-              <ImagePlus className="w-4 h-4 text-emerald-600" />
-              <span>
-                {isRTL ? "إرفاق صورة إشعار الدفع" : "Upload Payment Receipt Image"}
-              </span>
-            </h5>
-            {!hasDues && !isDuesLocked && (
-              <button
-                type="button"
-                onClick={() => setManualToggle(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
-                aria-label="Close"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
+      {showPanel && (
+        <div className="space-y-3 pt-1">
+          {/* 3 Official Payment Channels */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {channels.map((ch) => {
+              const isCopied = copiedKey === ch.key;
+              return (
+                <div
+                  key={ch.key}
+                  className="flex items-center justify-between gap-2 bg-white border border-slate-200/90 hover:border-emerald-300 rounded-xl px-3 py-2 shadow-2xs transition-all"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[10.5px] font-bold text-slate-500 flex items-center gap-1.5">
+                      {renderChannelIcon(ch.key)}
+                      <span className="truncate text-slate-700">{isRTL ? ch.label_ar : ch.label_en}</span>
+                    </div>
+                    <div className="text-xs font-black font-mono text-[#0c2340] mt-0.5 tracking-wide" dir="ltr">
+                      {ch.number}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(ch.key, ch.number)}
+                    className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors shrink-0 border border-transparent hover:border-emerald-200"
+                    title={isRTL ? "نسخ الرقم" : "Copy number"}
+                  >
+                    {isCopied ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-600" />
+                        <span className="text-emerald-700">{isRTL ? "نسخ" : "Copied"}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        <span>{isRTL ? "نسخ" : "Copy"}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              );
+            })}
           </div>
+
+          {/* Latest Proof Status Feedback */}
+          {latestPaymentProof && (
+            <div
+              className={`rounded-xl border px-3 py-2 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-2xs ${
+                latestPaymentProof.status === "pending"
+                  ? "bg-white border-amber-300 text-amber-950"
+                  : latestPaymentProof.status === "rejected"
+                  ? "bg-white border-rose-300 text-rose-950"
+                  : "bg-emerald-50/90 border-emerald-200 text-emerald-950"
+              }`}
+            >
+              <div className="flex items-start gap-2">
+                {latestPaymentProof.status === "pending" ? (
+                  <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                ) : latestPaymentProof.status === "rejected" ? (
+                  <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                )}
+                <div className="space-y-0.5">
+                  <div className="font-extrabold">
+                    {latestPaymentProof.status === "pending"
+                      ? isRTL
+                        ? `شكراً لدفعك، وسيتم مراجعة الإشعار من قبل الإدارة (${latestPaymentProof.payment_method_label})`
+                        : `Thank you for your payment — Receipt (${latestPaymentProof.payment_method_label}) is under administration review`
+                      : latestPaymentProof.status === "rejected"
+                      ? isRTL
+                        ? "تم رفض إشعار الدفع السابق — يرجى إرفاق صورة أوضح"
+                        : "Previous receipt rejected — Please upload a clearer photo"
+                      : isRTL
+                      ? `آخر إشعار دفع معتمد (${latestPaymentProof.payment_method_label})`
+                      : `Latest receipt approved (${latestPaymentProof.payment_method_label})`}
+                  </div>
+                  {latestPaymentProof.admin_note && (
+                    <div className="text-[11px] font-semibold opacity-90">{latestPaymentProof.admin_note}</div>
+                  )}
+                </div>
+              </div>
+
+              {latestPaymentProof.image_url && (
+                <a
+                  href={latestPaymentProof.image_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-bold text-emerald-800 hover:underline shrink-0"
+                >
+                  {isRTL ? "عرض الإشعار ↗" : "View receipt ↗"}
+                </a>
+              )}
+            </div>
+          )}
+
+          {/* Receipt Upload Form */}
+          <form
+            onSubmit={handleSubmit}
+            className="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 space-y-3 text-slate-800 shadow-xs"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs sm:text-sm font-black text-[#0c2340] flex items-center gap-2">
+                <ImagePlus className="w-4 h-4 text-emerald-600" />
+                <span>
+                  {isRTL ? "إرفاق صورة إشعار الدفع" : "Upload Payment Receipt Image"}
+                </span>
+              </div>
+              {!hasDues && !isDuesLocked && (
+                <button
+                  type="button"
+                  onClick={() => setManualToggle(false)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
+                  aria-label="Close"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
 
           {error && (
             <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
@@ -546,7 +551,8 @@ export default function MemberDuesPaymentBanner({
               )}
             </button>
           </div>
-        </form>
+          </form>
+        </div>
       )}
     </div>
   );
