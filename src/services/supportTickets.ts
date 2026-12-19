@@ -12,16 +12,18 @@ const API_BASE_URL =
 
 export type SupportTicketCategory =
   | "power_charging"
+  | "hardware_power"
   | "internet"
   | "booking_seat"
   | "facility"
   | "account_quota"
   | "general"
+  | "other"
   | string;
 
 export type SupportTicketPriority = "normal" | "urgent";
 
-export type SupportTicketStatus = "open" | "resolved" | "closed";
+export type SupportTicketStatus = "open" | "in_progress" | "resolved" | "closed";
 
 export interface SupportTicketUser {
   id: number;

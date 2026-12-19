@@ -162,29 +162,34 @@ export interface CmsMediaItem {
   uploader?: { id: number; name: string } | null;
 }
 
+import { sanitizeEmailAddress, sanitizeExternalUrl } from "@/utils/url";
+
 export function normalizeCmsMediaUrl(url?: string | null): string {
   if (!url || typeof url !== "string") return "";
   const trimmed = url.trim();
   if (!trimmed) return "";
-  if (trimmed.startsWith("/api/proxy/")) return trimmed;
+  if (trimmed.startsWith("/api/proxy/")) return sanitizeExternalUrl(trimmed) || "";
   if (trimmed.startsWith("/api/cms/media/")) {
-    return `/api/proxy/cms/media/${trimmed.slice("/api/cms/media/".length)}`;
+    return sanitizeExternalUrl(`/api/proxy/cms/media/${trimmed.slice("/api/cms/media/".length)}`) || "";
   }
   const match = trimmed.match(/^https?:\/\/[^/]+\/api\/(cms\/media\/.+)$/i);
   if (match?.[1]) {
-    return `/api/proxy/${match[1]}`;
+    return sanitizeExternalUrl(`/api/proxy/${match[1]}`) || "";
   }
-  return trimmed;
+  return sanitizeExternalUrl(trimmed) || "";
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return Boolean(v) && typeof v === "object" && !Array.isArray(v);
 }
 
+const UNSAFE_MERGE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 function deepMergeSection<T extends Record<string, unknown>>(base: T, override?: Record<string, unknown> | null): T {
   if (!override || !isPlainObject(override)) return base;
   const out: Record<string, unknown> = { ...base };
   for (const [k, val] of Object.entries(override)) {
+    if (UNSAFE_MERGE_KEYS.has(k)) continue;
     if (val === undefined || val === null || val === "") continue;
     if (Array.isArray(val)) {
       out[k] = val;
@@ -402,10 +407,13 @@ export function mergeCmsIntoTranslation(
       };
     }
     if (typeof trOverride.donationUrl === "string" && trOverride.donationUrl && baseT.donationModal) {
-      next.donationModal = {
-        ...baseT.donationModal,
-        donationUrl: trOverride.donationUrl,
-      };
+      const safeDonation = sanitizeExternalUrl(trOverride.donationUrl);
+      if (safeDonation) {
+        next.donationModal = {
+          ...baseT.donationModal,
+          donationUrl: safeDonation,
+        };
+      }
     }
   }
   if (sections.booking) {
@@ -448,6 +456,14 @@ export function mergeCmsIntoTranslation(
     );
     if (typeof footerMerged.logoUrl === "string" && footerMerged.logoUrl) {
       footerMerged.logoUrl = normalizeCmsMediaUrl(footerMerged.logoUrl);
+    }
+    for (const urlField of ["instagramUrl", "linkedinUrl", "facebookUrl"] as const) {
+      if (typeof footerMerged[urlField] === "string" && footerMerged[urlField]) {
+        footerMerged[urlField] = sanitizeExternalUrl(footerMerged[urlField] as string) || "";
+      }
+    }
+    if (typeof footerMerged.email === "string" && footerMerged.email) {
+      footerMerged.email = sanitizeEmailAddress(footerMerged.email) || baseT.footer.email;
     }
     next.footer = footerMerged as Translation["footer"];
   }

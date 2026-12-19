@@ -162,15 +162,16 @@ function AdjustMemberHoursModalContent({
     setSuccessMsg(null);
 
     let payload: Parameters<typeof updateMemberQuotaApi>[1];
+    if (submitting) return;
     const weekPayload = selectedWeek === "all" ? undefined : selectedWeek;
 
     if (tab === "allowance") {
       const hoursVal = parseFloat(allowanceToAdd);
-      if (isNaN(hoursVal) || hoursVal <= 0) {
+      if (!Number.isFinite(hoursVal) || hoursVal <= 0 || hoursVal > 500) {
         setErrorMsg(
           isRTL
-            ? "يرجى إدخال عدد ساعات إضافية صالح أكبر من الصفر."
-            : "Please enter a valid number of hours greater than 0."
+            ? "يرجى إدخال عدد ساعات إضافية صالح بين 0.25 و 500."
+            : "Please enter a valid number of hours between 0.25 and 500."
         );
         return;
       }
@@ -182,11 +183,11 @@ function AdjustMemberHoursModalContent({
       };
     } else if (tab === "used") {
       const usedVal = parseFloat(targetUsed);
-      if (isNaN(usedVal) || usedVal < 0) {
+      if (!Number.isFinite(usedVal) || usedVal < 0 || usedVal > 500) {
         setErrorMsg(
           isRTL
-            ? "يرجى إدخال ساعات مستهلكة صالحة (0 أو أكثر)."
-            : "Please enter a valid number of consumed hours (0 or more)."
+            ? "يرجى إدخال ساعات مستهلكة صالحة بين 0 و 500."
+            : "Please enter valid consumed hours between 0 and 500."
         );
         return;
       }
@@ -197,13 +198,13 @@ function AdjustMemberHoursModalContent({
         notes: notes.trim() || undefined,
       };
     } else {
-      const limVal = parseInt(directLimit, 10);
+      const limVal = parseFloat(directLimit);
       const usdVal = parseFloat(directUsed);
-      if (isNaN(limVal) || limVal < 0 || isNaN(usdVal) || usdVal < 0) {
+      if (!Number.isFinite(limVal) || limVal < 0 || limVal > 500 || !Number.isFinite(usdVal) || usdVal < 0 || usdVal > 500) {
         setErrorMsg(
           isRTL
-            ? "يرجى إدخال قيم صالحة لكل من الحصة والمستهلك."
-            : "Please enter valid values for both allowance and consumed hours."
+            ? "يرجى إدخال قيم صالحة بين 0 و 500 لكل من الحصة والمستهلك."
+            : "Please enter valid values between 0 and 500 for allowance and consumed hours."
         );
         return;
       }
@@ -220,17 +221,8 @@ function AdjustMemberHoursModalContent({
 
     try {
       const res = await updateMemberQuotaApi(memberId, payload);
-      setSuccessMsg(
-        res.message ||
-          (isRTL
-            ? "تم حفظ التعديل وتحديث رصيد الساعات بنجاح!"
-            : "Hours quota updated successfully!")
-      );
-
-      setTimeout(() => {
-        onSuccess(res.data);
-        onClose();
-      }, 650);
+      onSuccess(res.data);
+      onClose();
     } catch (err: unknown) {
       const msg =
         err instanceof Error

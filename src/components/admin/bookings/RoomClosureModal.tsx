@@ -18,7 +18,7 @@ import {
   deleteRoomClosureApi,
   RoomClosureItem,
 } from "@/services/roomSeats";
-import { cleanBookingDate } from "@/utils/dateTime";
+import { cleanBookingDate, getGazaTodayDateString, getLocalDateString } from "@/utils/dateTime";
 
 interface RoomClosureModalProps {
   isOpen: boolean;
@@ -58,11 +58,7 @@ export default function RoomClosureModal({
 
   // Form state
   const [roomKey, setRoomKey] = useState<"male_main" | "female_hall">("male_main");
-  const [closureDate, setClosureDate] = useState<string>(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return d.toISOString().split("T")[0];
-  });
+  const [closureDate, setClosureDate] = useState<string>(() => getLocalDateString(1, getGazaTodayDateString()));
 
   // Closure mode: "full_day" vs "partial_hours"
   const [closureType, setClosureType] = useState<"full_day" | "partial_hours">("full_day");
@@ -70,7 +66,7 @@ export default function RoomClosureModal({
   const [endTime, setEndTime] = useState("12:00");
 
   const [reason, setReason] = useState<string>("");
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "success" | "warning" | "error"; text: string } | null>(null);
 
   // Calculate duration in hours if partial
   const startHour = parseInt(startTime.split(":")[0], 10);
@@ -150,10 +146,17 @@ export default function RoomClosureModal({
         reason: reason.trim(),
       });
 
-      setFeedback({
-        type: "success",
-        text: res.message || (isRTL ? "تم حفظ إغلاق الصالة بنجاح." : "Room closure saved successfully."),
-      });
+      if (res.warning) {
+        setFeedback({
+          type: "warning",
+          text: `${res.message || (isRTL ? "تم حفظ إغلاق الصالة." : "Room closure saved.")} — ${res.warning}`,
+        });
+      } else {
+        setFeedback({
+          type: "success",
+          text: res.message || (isRTL ? "تم حفظ إغلاق الصالة بنجاح." : "Room closure saved successfully."),
+        });
+      }
       setReason("");
       loadClosures();
       if (onUpdated) onUpdated();
@@ -225,19 +228,23 @@ export default function RoomClosureModal({
         {/* Feedback Alert */}
         {feedback && (
           <div
-            className={`p-3 rounded-2xl border text-xs font-bold flex items-center justify-between gap-2 animate-in fade-in ${
+            className={`p-3 rounded-2xl border text-xs font-bold flex items-start justify-between gap-2 animate-in fade-in ${
               feedback.type === "success"
                 ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                : "bg-rose-50 border-rose-200 text-rose-900"
+                : feedback.type === "warning"
+                  ? "bg-amber-50 border-amber-200 text-amber-900"
+                  : "bg-rose-50 border-rose-200 text-rose-900"
             }`}
           >
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-start gap-2 min-w-0">
               {feedback.type === "success" ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              ) : feedback.type === "warning" ? (
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               ) : (
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               )}
-              <span className="truncate">{feedback.text}</span>
+              <span className="leading-relaxed break-words">{feedback.text}</span>
             </div>
             <button
               type="button"
@@ -282,7 +289,7 @@ export default function RoomClosureModal({
                 type="date"
                 value={closureDate}
                 onChange={(e) => setClosureDate(e.target.value)}
-                min={new Date().toISOString().split("T")[0]}
+                min={getGazaTodayDateString()}
                 className="w-full text-xs font-bold bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 cursor-pointer"
                 required
               />

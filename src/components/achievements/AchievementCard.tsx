@@ -52,11 +52,11 @@ export function AchievementCard({
         onClick={() => onOpenDetails(item)}
         className="relative w-full aspect-[16/10] sm:aspect-[16/9] bg-gradient-to-br from-slate-900 via-slate-800 to-[#0c2340] overflow-hidden cursor-pointer select-none"
       >
-        {coverUrl ? (
+        {sanitizeExternalUrl(coverUrl) ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={coverUrl}
+              src={sanitizeExternalUrl(coverUrl)}
               alt={item.title}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
               loading="lazy"

@@ -1,8 +1,15 @@
 import { EventAttendee, EventItem } from "@/services/events";
 import { getGazaTodayDateString } from "@/utils/dateTime";
 
-function cleanCsvCell(str: string): string {
-  return `"${(str || "").replace(/"/g, '""').replace(/[\r\n]+/g, " ").trim()}"`;
+export function cleanCsvCell(val: unknown): string {
+  let cleaned = String(val ?? "")
+    .replace(/[\r\n]+/g, " ")
+    .trim();
+  // Neutralize Excel/Sheets formula injection (including optional leading whitespace)
+  if (/^[\s]*[=+\-@\t]/.test(cleaned)) {
+    cleaned = `'${cleaned}`;
+  }
+  return `"${cleaned.replace(/"/g, '""')}"`;
 }
 
 /**
@@ -58,7 +65,13 @@ export function exportEventAttendeesCsv(
       cleanCsvCell(a.email || ""),
       cleanCsvCell(a.motivation || ""),
       cleanCsvCell(customAnswersStr),
-      a.status === "accepted" ? "مقبول" : a.status === "rejected" ? "مرفوض" : "قيد المراجعة",
+      a.status === "accepted"
+        ? "مقبول"
+        : a.status === "rejected"
+          ? "مرفوض"
+          : a.status === "waitlisted"
+            ? "قائمة الانتظار"
+            : "قيد المراجعة",
       cleanCsvCell(attendanceLabel),
       cleanCsvCell(a.registered_at || a.created_at || ""),
     ];

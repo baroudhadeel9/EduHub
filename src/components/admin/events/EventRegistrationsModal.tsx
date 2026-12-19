@@ -1,7 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useLanguage } from "@/context/LanguageContext";
+import { cleanCsvCell } from "./exportEventAttendeesCsv";
+import { sanitizeWhatsAppUrl } from "@/utils/url";
+import { getGazaTodayDateString } from "@/utils/dateTime";
 import {
   EventItem,
   EventAttendee,
@@ -65,9 +68,11 @@ export default function EventRegistrationsModal({
   const [bulkLoading, setBulkLoading] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [sendEmailOnAccept, setSendEmailOnAccept] = useState(true);
+  const fetchSeqRef = useRef(0);
 
   const loadRegistrations = useCallback(async () => {
     if (!event) return;
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
     try {
       const res = await getAdminEventRegistrationsApi(event.id, {
@@ -75,6 +80,7 @@ export default function EventRegistrationsModal({
         search: searchQuery,
       });
 
+      if (seq !== fetchSeqRef.current) return;
       if (res.success) {
         setAttendees(res.data || []);
         if (res.stats) {
@@ -82,9 +88,13 @@ export default function EventRegistrationsModal({
         }
       }
     } catch (err) {
-      console.error("Failed to load attendees", err);
+      if (seq === fetchSeqRef.current) {
+        console.error("Failed to load attendees", err);
+      }
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [event, statusFilter, searchQuery]);
 
@@ -92,9 +102,12 @@ export default function EventRegistrationsModal({
     if (isOpen && event) {
       setSelectedIds([]);
       setFeedbackMsg(null);
-      loadRegistrations();
+      const timer = setTimeout(() => {
+        void loadRegistrations();
+      }, searchQuery ? 250 : 0);
+      return () => clearTimeout(timer);
     }
-  }, [isOpen, event, loadRegistrations]);
+  }, [isOpen, event, searchQuery, loadRegistrations]);
 
   if (!isOpen || !event) return null;
 
@@ -136,7 +149,10 @@ export default function EventRegistrationsModal({
       const res = await notifyAttendeeApi(attendeeId, channel);
       if (res.success) {
         if (channel === "whatsapp" && res.whatsapp_link) {
-          window.open(res.whatsapp_link, "_blank");
+          const safeWa = sanitizeWhatsAppUrl(res.whatsapp_link);
+          if (safeWa) {
+            window.open(safeWa, "_blank", "noopener,noreferrer");
+          }
         } else {
           setFeedbackMsg({
             type: "success",
@@ -203,6 +219,8 @@ export default function EventRegistrationsModal({
         });
         loadRegistrations();
         if (onRefreshEvent) onRefreshEvent();
+      } else {
+        throw new Error(res.message);
       }
     } catch (err: unknown) {
       setFeedbackMsg({
@@ -269,23 +287,27 @@ export default function EventRegistrationsModal({
           ? "أنثى"
           : a.gender || "";
 
-      const cleanCell = (str: string) => `"${(str || "").replace(/"/g, '""').replace(/[\r\n]+/g, " ").trim()}"`;
-
       return [
         idx + 1,
-        cleanCell(a.name || ""),
-        cleanCell(a.phone || ""),
+        cleanCsvCell(a.name || ""),
+        cleanCsvCell(a.phone || ""),
         a.age || "",
-        cleanCell(genderLabel),
-        cleanCell(a.specialty || ""),
-        cleanCell(a.university || ""),
-        cleanCell(a.email || ""),
-        cleanCell(a.motivation || ""),
-        cleanCell(customAnswersStr),
+        cleanCsvCell(genderLabel),
+        cleanCsvCell(a.specialty || ""),
+        cleanCsvCell(a.university || ""),
+        cleanCsvCell(a.email || ""),
+        cleanCsvCell(a.motivation || ""),
+        cleanCsvCell(customAnswersStr),
         a.is_member ? "نعم" : "لا",
-        a.status === "accepted" ? "مقبول" : a.status === "rejected" ? "مرفوض" : "قيد المراجعة",
-        cleanCell(a.notes || ""),
-        cleanCell(a.registered_at || a.created_at || ""),
+        a.status === "accepted"
+          ? "مقبول"
+          : a.status === "rejected"
+            ? "مرفوض"
+            : a.status === "waitlisted"
+              ? "قائمة الانتظار"
+              : "قيد المراجعة",
+        cleanCsvCell(a.notes || ""),
+        cleanCsvCell(a.registered_at || a.created_at || ""),
       ];
     });
 
@@ -300,11 +322,12 @@ export default function EventRegistrationsModal({
       .replace(/\s+/g, "_");
     link.setAttribute(
       "download",
-      `workshop_${cleanTitle}_${new Date().toISOString().split("T")[0]}.csv`
+      `workshop_${cleanTitle}_${getGazaTodayDateString()}.csv`
     );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (

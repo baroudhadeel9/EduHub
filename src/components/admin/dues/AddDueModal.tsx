@@ -128,12 +128,13 @@ export default function AddDueModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setErrorMsg(null);
     setSuccessMsg(null);
 
     const parsedAmount = parseFloat(amount);
-    if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      setErrorMsg(isRTL ? "يرجى كتابة مبلغ مستحق صالح أكبر من الصفر." : "Please enter a valid amount greater than 0");
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 99999) {
+      setErrorMsg(isRTL ? "يرجى كتابة مبلغ مستحق صالح بين 0.01 و 99,999." : "Please enter a valid amount between 0.01 and 99,999");
       return;
     }
 
@@ -163,19 +164,9 @@ export default function AddDueModal({
           }),
       };
 
-      const res = await createMemberDueApi(payload);
-
-      setSuccessMsg(
-        res.message ||
-        (isRTL
-          ? "تم تسجيل المستحق المالي بنجاح!"
-          : "Due registered successfully!")
-      );
-
-      setTimeout(() => {
-        onSuccess();
-        onClose();
-      }, 1000);
+      await createMemberDueApi(payload);
+      onSuccess();
+      onClose();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : isRTL ? "فشل تسجيل المستحق." : "Failed to record due";
       setErrorMsg(msg);

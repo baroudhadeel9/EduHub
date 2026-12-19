@@ -576,26 +576,32 @@ export default function MemberBookingForm({
       </details>
 
       {/* Submit Direct Booking */}
-      <button
-        type="submit"
-        disabled={!bookingDate || !selectedSeat || bookingLoading || Boolean(activeRoom?.is_closed) || bookingBlocked}
-        className={`w-full py-3.5 rounded-2xl text-sm sm:text-base font-bold text-white transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer ${
-          !bookingDate || !selectedSeat || bookingLoading || Boolean(activeRoom?.is_closed) || bookingBlocked
-            ? "bg-slate-400 cursor-not-allowed"
-            : "bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98]"
-        }`}
-      >
-        {bookingBlocked ? (
-          <>
-            <Lock className="w-5 h-5 text-rose-100" />
-            <span>{isRTL ? "الحجز موقوف مؤقتاً من قبل الإدارة" : "Booking blocked by Admin"}</span>
-          </>
-        ) : bookingLoading ? (
-          <>
-            <Loader2 className="w-5 h-5 animate-spin" />
-            <span>{isRTL ? "جاري تأكيد الحجز..." : "Confirming reservation..."}</span>
-          </>
-        ) : activeRoom?.is_closed ? (
+      {(() => {
+        const isRoomFullyClosed = Boolean(
+          activeRoom?.has_full_day_closure ||
+          (activeRoom?.is_closed && !activeRoom?.has_partial_closure)
+        );
+        return (
+          <button
+            type="submit"
+            disabled={!bookingDate || !selectedSeat || bookingLoading || isRoomFullyClosed || bookingBlocked}
+            className={`w-full py-3.5 rounded-2xl text-sm sm:text-base font-bold text-white transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer ${
+              !bookingDate || !selectedSeat || bookingLoading || isRoomFullyClosed || bookingBlocked
+                ? "bg-slate-400 cursor-not-allowed"
+                : "bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98]"
+            }`}
+          >
+            {bookingBlocked ? (
+              <>
+                <Lock className="w-5 h-5 text-rose-100" />
+                <span>{isRTL ? "الحجز موقوف مؤقتاً من قبل الإدارة" : "Booking blocked by Admin"}</span>
+              </>
+            ) : bookingLoading ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" />
+                <span>{isRTL ? "جاري تأكيد الحجز..." : "Confirming reservation..."}</span>
+              </>
+            ) : isRoomFullyClosed ? (
           <>
             <AlertCircle className="w-5 h-5 text-amber-200" />
             <span>{isRTL ? "الصالة مغلقة في هذا اليوم، الحجز غير متاح" : "Hall is closed on this date"}</span>
@@ -612,6 +618,8 @@ export default function MemberBookingForm({
           </>
         )}
       </button>
+        );
+      })()}
     </form>
   );
 }

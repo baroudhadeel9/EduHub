@@ -383,8 +383,11 @@ export async function deleteAdminMemberAchievementApi(id: string): Promise<{ suc
       headers,
     });
 
-    const json = await res.json();
-    return { success: res.ok, message: json?.message || "تم حذف الإنجاز." };
+    const json = await res.json().catch(() => null);
+    if (!res.ok) {
+      return { success: false, message: json?.message || "تعذر حذف الإنجاز." };
+    }
+    return { success: true, message: json?.message || "تم حذف الإنجاز." };
   } catch (err) {
     console.error("Failed to delete achievement by admin:", err);
     return { success: false, message: "فشل الحذف." };

@@ -26,6 +26,7 @@ import {
   DuesPaymentProofItem,
   uploadDuesPaymentProofApi,
 } from "@/services/applications";
+import { sanitizeExternalUrl } from "@/utils/url";
 import { compressImageIfNeeded } from "../application/types";
 
 interface MemberDuesPaymentBannerProps {
@@ -110,8 +111,9 @@ export default function MemberDuesPaymentBanner({
       setPreviewUrl(null);
       return;
     }
-    if (!selected.type.startsWith("image/")) {
-      setError(isRTL ? "يرجى اختيار ملف صورة صالح (JPG / PNG / WebP)." : "Please select a valid image file.");
+    const allowedImgMimes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if (!allowedImgMimes.includes(selected.type.toLowerCase())) {
+      setError(isRTL ? "يرجى اختيار ملف صورة صالح (JPG / PNG / WebP / GIF)." : "Please select a valid JPG, PNG, WebP, or GIF image.");
       setFile(null);
       setPreviewUrl(null);
       return;
@@ -167,7 +169,14 @@ export default function MemberDuesPaymentBanner({
       return;
     }
 
-    if (!hasDues && (!reportedAmount.trim() || Number(reportedAmount) <= 0)) {
+    const trimmedAmt = reportedAmount.trim();
+    if (trimmedAmt) {
+      const numAmt = Number(trimmedAmt);
+      if (!Number.isFinite(numAmt) || numAmt <= 0 || numAmt > 99999) {
+        setError(isRTL ? "يرجى إدخال مبلغ محوّل صالح أكبر من الصفر." : "Please enter a valid transferred amount greater than 0.");
+        return;
+      }
+    } else if (!hasDues) {
       setError(isRTL ? "يرجى كتابة المبلغ المحوّل بالإشعار." : "Please enter the transferred amount.");
       return;
     }
@@ -374,9 +383,9 @@ export default function MemberDuesPaymentBanner({
                 </div>
               </div>
 
-              {latestPaymentProof.image_url && (
+              {sanitizeExternalUrl(latestPaymentProof.image_url) && (
                 <a
-                  href={latestPaymentProof.image_url}
+                  href={sanitizeExternalUrl(latestPaymentProof.image_url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-[11px] font-bold text-emerald-800 hover:underline shrink-0"

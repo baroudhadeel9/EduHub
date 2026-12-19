@@ -53,7 +53,7 @@ export async function submitVisitorRequestApi(data: {
 export async function getAdminVisitorRequestsApi(status?: string) {
   const url =
     status && status !== "all"
-      ? `${API_BASE_URL}/admin/visitor-passes?status=${status}`
+      ? `${API_BASE_URL}/admin/visitor-passes?status=${encodeURIComponent(status)}`
       : `${API_BASE_URL}/admin/visitor-passes`;
 
   const response = await fetch(url, {
@@ -62,9 +62,9 @@ export async function getAdminVisitorRequestsApi(status?: string) {
     cache: "no-store",
   });
 
-  const result = await response.json();
+  const result = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(result.message || "تعذر تحميل طلبات الزوار.");
+    throw new Error(result?.message || "تعذر تحميل طلبات الزوار.");
   }
   const rawList = (result.data || []) as Record<string, unknown>[];
   return rawList.map((item) => ({

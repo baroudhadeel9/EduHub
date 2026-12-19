@@ -125,7 +125,7 @@ export function AchievementDetailsModal({
               <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] max-h-[300px] sm:max-h-[480px] flex items-center justify-center overflow-hidden bg-black">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={currentImage.url}
+                  src={sanitizeExternalUrl(currentImage.url) || ""}
                   alt={item.title}
                   className="max-h-full max-w-full object-contain transition-all duration-300"
                 />
@@ -172,15 +172,17 @@ export function AchievementDetailsModal({
                 )}
 
                 {/* Full-view external button */}
-                <a
-                  href={currentImage.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="absolute bottom-3 end-3 z-10 px-2.5 py-1 rounded-lg bg-black/65 hover:bg-black/85 text-white text-[10px] sm:text-xs font-bold backdrop-blur-md border border-white/20 flex items-center gap-1 transition-all shadow-md"
-                >
-                  <Maximize2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                  <span>عرض الأصل</span>
-                </a>
+                {sanitizeExternalUrl(currentImage.url) && (
+                  <a
+                    href={sanitizeExternalUrl(currentImage.url)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="absolute bottom-3 end-3 z-10 px-2.5 py-1 rounded-lg bg-black/65 hover:bg-black/85 text-white text-[10px] sm:text-xs font-bold backdrop-blur-md border border-white/20 flex items-center gap-1 transition-all shadow-md"
+                  >
+                    <Maximize2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                    <span>عرض الأصل</span>
+                  </a>
+                )}
               </div>
 
               {/* Bottom Thumbnail Strip (if multiple images) */}
@@ -199,7 +201,7 @@ export function AchievementDetailsModal({
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={img.url}
+                        src={sanitizeExternalUrl(img.url) || ""}
                         alt="Thumbnail"
                         className="w-full h-full object-cover"
                       />

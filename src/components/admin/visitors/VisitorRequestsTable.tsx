@@ -55,15 +55,9 @@ function parseVisitDateString(rawDate?: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
     return s;
   }
-  try {
-    const d = new Date(s);
-    if (!isNaN(d.getTime())) {
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${year}-${month}-${day}`;
-    }
-  } catch {}
+  if (/^\d{4}-\d{2}-\d{2}[T ]/.test(s)) {
+    return s.substring(0, 10);
+  }
   return s.substring(0, 10);
 }
 
@@ -91,7 +85,7 @@ export default function VisitorRequestsTable({ onOpenMobileMenu }: VisitorReques
   const mapRawRequests = (data: RawVisitorRequest[]): VisitorRequest[] => {
     const todayStr = getGazaTodayDateString();
     return (data || [])
-      .filter((r) => r.status !== "rejected" && r.status !== "مرفوض")
+      .filter((r) => r.status !== "rejected" && r.status !== "مرفوض" && r.status !== "cancelled")
       .filter((r) => {
         // Pending requests MUST ALWAYS BE SHOWN so admin can review and take action
         const isPending = r.status === "pending" || r.status === "قيد المراجعة" || !r.status;
@@ -154,11 +148,14 @@ export default function VisitorRequestsTable({ onOpenMobileMenu }: VisitorReques
           visitTime: visitTime || "-",
           durationLabel: durationLabel || "-",
           isToday,
-          isVerified: r.status === "approved",
+          isVerified: r.status === "approved" || r.status === "attended",
           purposeBadge: r.purpose ? r.purpose.slice(0, 24) : "-",
           purposeBadgeColor: "bg-slate-100 text-slate-700 border-slate-200",
           purposeText: r.purpose || "",
-          status: (r.status as "pending" | "approved") || "pending",
+          status:
+            r.status === "approved" || r.status === "attended" || r.status === "rejected" || r.status === "cancelled"
+              ? (r.status as VisitorRequest["status"])
+              : "pending",
           seatId: r.seat_id || r.seat?.id,
           roomId: r.room_id || r.room?.id,
           seatNumber: r.seat_number || r.seat?.seat_number,
@@ -305,15 +302,17 @@ export default function VisitorRequestsTable({ onOpenMobileMenu }: VisitorReques
       if (sendMessage && targetReq && targetReq.phone) {
         const cleanPhone = targetReq.phone.replace(/[^0-9]/g, "");
         const formattedPhone = cleanPhone.startsWith("05")
-          ? "970" + cleanPhone.slice(1)
+          ? "972" + cleanPhone.slice(1)
           : cleanPhone.startsWith("5")
-          ? "970" + cleanPhone
+          ? "972" + cleanPhone
           : cleanPhone;
 
-        const reasonText = reason || "عدم توفر مقاعد متاحة في التوقيت والمدة المطلوبة";
-        const msg = `مرحباً ${targetReq.name}،\nنعتذر عن عدم قبول طلب تصريح الزيارة الخاص بك لمساحة EduHub لموعد (${targetReq.visitDate}).\nالسبب: ${reasonText}.${notes ? `\nملاحظات: ${notes}` : ""}\nشكراً لتفهمك ونتمنى لك التوفيق.`;
-        const waUrl = `https://wa.me/${formattedPhone}?text=${encodeURIComponent(msg)}`;
-        window.open(waUrl, "_blank");
+        if (formattedPhone) {
+          const reasonText = reason || "عدم توفر مقاعد متاحة في التوقيت والمدة المطلوبة";
+          const msg = `مرحباً ${targetReq.name}،\nنعتذر عن عدم قبول طلب تصريح الزيارة الخاص بك لمساحة EduHub لموعد (${targetReq.visitDate}).\nالسبب: ${reasonText}.${notes ? `\nملاحظات: ${notes}` : ""}\nشكراً لتفهمك ونتمنى لك التوفيق.`;
+          const waUrl = `https://wa.me/${formattedPhone}?text=${encodeURIComponent(msg)}`;
+          window.open(waUrl, "_blank", "noopener,noreferrer");
+        }
       }
 
       // Remove rejected request immediately from the list so it completely disappears
@@ -507,6 +506,13 @@ export default function VisitorRequestsTable({ onOpenMobileMenu }: VisitorReques
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                           <span>{vr?.statusApproved || (isRTL ? "مقبول" : "Approved")}</span>
+                        </span>
+                      )}
+
+                      {item.status === "attended" && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+                          <span className="w-1.5 h-1.5 rounded-full bg-sky-600" />
+                          <span>{isRTL ? "حضر فعلياً" : "Attended"}</span>
                         </span>
                       )}
                     </td>

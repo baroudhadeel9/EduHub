@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const CLOUD_FALLBACK = "https://api.gazaeduhub.com/api";
+const HAS_EXPLICIT_BACKEND_URL = Boolean(process.env.BACKEND_API_URL);
 const IS_LOCAL_ISOLATED =
   process.env.DISABLE_CLOUD_FALLBACK === "true" ||
-  (!process.env.BACKEND_API_URL && process.env.NODE_ENV === "development");
+  HAS_EXPLICIT_BACKEND_URL ||
+  (!HAS_EXPLICIT_BACKEND_URL && process.env.NODE_ENV === "development");
 const BACKEND_TARGET =
   process.env.BACKEND_API_URL ||
   (IS_LOCAL_ISOLATED
@@ -24,14 +26,21 @@ export async function GET(
   const targetUrl = `${BACKEND_TARGET}/events/${id}/image`;
 
   try {
-    let res = await fetch(targetUrl, { cache: "no-store" });
+    let res = await fetch(targetUrl, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
     if (
       !IS_LOCAL_ISOLATED &&
       !res.ok &&
+      res.status >= 500 &&
       (targetUrl.includes("127.0.0.1") || targetUrl.includes("localhost"))
     ) {
       try {
-        res = await fetch(`${CLOUD_FALLBACK}/events/${id}/image`, { cache: "no-store" });
+        res = await fetch(`${CLOUD_FALLBACK}/events/${id}/image`, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(15000),
+        });
       } catch {}
     }
 
@@ -39,16 +48,16 @@ export async function GET(
       return new NextResponse(null, { status: res.status });
     }
 
-    const data = await res.arrayBuffer();
     const rawContentType = res.headers.get("content-type") || "image/jpeg";
+    const normalizedMime = rawContentType.split(";")[0].trim().toLowerCase();
     const allowedMimes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-    const contentType = allowedMimes.includes(rawContentType) ? rawContentType : "image/jpeg";
+    const contentType = allowedMimes.includes(normalizedMime) ? normalizedMime : "image/jpeg";
 
-    return new NextResponse(data, {
+    return new NextResponse(res.body, {
       status: 200,
       headers: {
         "Content-Type": contentType,
-        "Cache-Control": "public, max-age=86400, stale-while-revalidate=3600",
+        "Cache-Control": "public, max-age=3600, stale-while-revalidate=300",
         "X-Content-Type-Options": "nosniff",
       },
     });

@@ -12,14 +12,74 @@ export function getGazaTodayDateString(): string {
   }
 }
 
-// Helper to get local date string YYYY-MM-DD
+// Helper to get calendar parts strictly in Asia/Gaza timezone
+function getGazaDateParts(date: Date): {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  dayOfWeek: number;
+  dateStr: string;
+  timeStr: string;
+} {
+  const dtf = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Gaza",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    weekday: "short",
+  });
+  const parts = dtf.formatToParts(date);
+  const map: Record<string, string> = {};
+  for (const p of parts) {
+    if (p.type !== "literal") map[p.type] = p.value;
+  }
+  const year = Number(map.year);
+  const month = Number(map.month);
+  const day = Number(map.day);
+  const hour = Number(map.hour) % 24;
+  const minute = Number(map.minute);
+  const weekdayMap: Record<string, number> = {
+    Sun: 0,
+    Mon: 1,
+    Tue: 2,
+    Wed: 3,
+    Thu: 4,
+    Fri: 5,
+    Sat: 6,
+  };
+  const dayOfWeek = weekdayMap[map.weekday] ?? new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  const timeStr = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  return { year, month, day, hour, minute, dayOfWeek, dateStr, timeStr };
+}
+
+// Helper to get local/Gaza calendar date string YYYY-MM-DD (safe against UTC shift on YYYY-MM-DD inputs)
 export function getLocalDateString(offsetDays: number = 0, baseDateStr?: string): string {
-  const d = baseDateStr ? new Date(baseDateStr) : new Date();
-  if (isNaN(d.getTime())) return new Date().toISOString().split("T")[0];
-  d.setDate(d.getDate() + offsetDays);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
+  let baseUtc: Date;
+  if (baseDateStr) {
+    const clean = cleanBookingDate(baseDateStr);
+    const m = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) {
+      baseUtc = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    } else {
+      const parsed = new Date(baseDateStr);
+      if (isNaN(parsed.getTime())) return getGazaTodayDateString();
+      const g = getGazaDateParts(parsed);
+      baseUtc = new Date(Date.UTC(g.year, g.month - 1, g.day));
+    }
+  } else {
+    const g = getGazaDateParts(new Date());
+    baseUtc = new Date(Date.UTC(g.year, g.month - 1, g.day));
+  }
+  baseUtc.setUTCDate(baseUtc.getUTCDate() + offsetDays);
+  const year = baseUtc.getUTCFullYear();
+  const month = String(baseUtc.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(baseUtc.getUTCDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
 
@@ -47,8 +107,13 @@ export function formatBookingDayAndDate(dateStr?: string, isRTL: boolean = true)
 
   try {
     const parts = clean.split("-");
-    const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-    const dayOfWeek = d.getDay();
+    if (parts.length !== 3) return { dayName: "", cleanDate: clean, formattedWithDay: clean };
+    const y = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    const day = parseInt(parts[2], 10);
+    const d = new Date(Date.UTC(y, m - 1, day));
+    if (isNaN(d.getTime())) return { dayName: "", cleanDate: clean, formattedWithDay: clean };
+    const dayOfWeek = d.getUTCDay();
     const arDayNames = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
     const enDayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
     const dayName = isRTL ? arDayNames[dayOfWeek] : enDayNames[dayOfWeek];
@@ -85,17 +150,15 @@ export function formatBookingCreatedAt(dateStr?: string, isRTL: boolean = true):
     if (isNaN(d.getTime())) {
       return cleanBookingDate(cleanStr);
     }
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    let hours = d.getHours();
-    const minutes = String(d.getMinutes()).padStart(2, "0");
+    const g = getGazaDateParts(d);
+    let hours = g.hour;
+    const minutes = String(g.minute).padStart(2, "0");
     const period = hours >= 12 ? (isRTL ? "م" : "PM") : (isRTL ? "ص" : "AM");
     if (hours > 12) hours -= 12;
     if (hours === 0) hours = 12;
 
     const timeFormatted = `${hours}:${minutes} ${period}`;
-    return `${year}-${month}-${day} (${timeFormatted})`;
+    return `${g.dateStr} (${timeFormatted})`;
   } catch {
     return cleanBookingDate(dateStr);
   }
@@ -131,49 +194,50 @@ export function getAllowedWeekDates(
   defaultDate: string;
 } {
   const now = referenceDate ? new Date(referenceDate) : new Date();
-  const dayOfWeek = now.getDay(); // 0 = Sun, 1 = Mon, ..., 5 = Fri, 6 = Sat
-  const currentTimeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const gazaNow = getGazaDateParts(now);
+  const dayOfWeek = gazaNow.dayOfWeek; // 0 = Sun, 1 = Mon, ..., 5 = Fri, 6 = Sat
+  const currentTimeStr = gazaNow.timeStr;
+  const todayUtcMs = Date.UTC(gazaNow.year, gazaNow.month - 1, gazaNow.day);
 
   // In Gaza/Arab working week, work week starts on Saturday (day 6)
   const daysSinceSaturday = (dayOfWeek + 1) % 7;
-  const currentSaturday = new Date(now);
-  currentSaturday.setDate(currentSaturday.getDate() - daysSinceSaturday);
-  currentSaturday.setHours(0, 0, 0, 0);
+  const currentSaturdayUtc = new Date(todayUtcMs);
+  currentSaturdayUtc.setUTCDate(currentSaturdayUtc.getUTCDate() - daysSinceSaturday);
 
   const arDayNames = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
   const enDayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-  const buildWeekDays = (startSat: Date, isNextWeek: boolean = false): AllowedWeekDate[] => {
+  const buildWeekDays = (startSatUtc: Date, isNextWeek: boolean = false): AllowedWeekDate[] => {
     const list: AllowedWeekDate[] = [];
     // 6 working days: Saturday (0) through Thursday (5). Day 6 (Friday) is day-off!
     for (let i = 0; i < 6; i++) {
-      const cur = new Date(startSat);
-      cur.setDate(startSat.getDate() + i);
+      const cur = new Date(startSatUtc.getTime());
+      cur.setUTCDate(startSatUtc.getUTCDate() + i);
 
-      const y = cur.getFullYear();
-      const m = String(cur.getMonth() + 1).padStart(2, "0");
-      const d = String(cur.getDate()).padStart(2, "0");
+      const y = cur.getUTCFullYear();
+      const mo = cur.getUTCMonth() + 1;
+      const dayNum = cur.getUTCDate();
+      const m = String(mo).padStart(2, "0");
+      const d = String(dayNum).padStart(2, "0");
       const dateStr = `${y}-${m}-${d}`;
 
-      const curDayIndex = cur.getDay();
+      const curDayIndex = cur.getUTCDay();
       const dayNameAr = arDayNames[curDayIndex];
       const dayNameEn = enDayNames[curDayIndex];
-      const isToday = cur.toDateString() === now.toDateString();
-
-      const todayZero = new Date(now);
-      todayZero.setHours(0, 0, 0, 0);
-      const isPast = cur.getTime() < todayZero.getTime();
-      const isFuture = cur.getTime() > todayZero.getTime();
+      const curMs = cur.getTime();
+      const isToday = curMs === todayUtcMs;
+      const isPast = curMs < todayUtcMs;
+      const isFuture = curMs > todayUtcMs;
 
       list.push({
         date: dateStr,
         dayNameAr,
         dayNameEn,
-        dayNumber: cur.getDate(),
-        monthNumber: cur.getMonth() + 1,
-        formattedShort: `${cur.getDate()}/${cur.getMonth() + 1}`,
-        fullLabelAr: `${dayNameAr} (${cur.getDate()}/${cur.getMonth() + 1})`,
-        fullLabelEn: `${dayNameEn} (${cur.getDate()}/${cur.getMonth() + 1})`,
+        dayNumber: dayNum,
+        monthNumber: mo,
+        formattedShort: `${dayNum}/${mo}`,
+        fullLabelAr: `${dayNameAr} (${dayNum}/${mo})`,
+        fullLabelEn: `${dayNameEn} (${dayNum}/${mo})`,
         isToday,
         isPast,
         isFuture,
@@ -183,23 +247,23 @@ export function getAllowedWeekDates(
     return list;
   };
 
-  const currentWeek = buildWeekDays(currentSaturday, false);
+  const currentWeek = buildWeekDays(currentSaturdayUtc, false);
 
-  // Check if next week is unlocked: Thursday at/after 21:00 (9:00 PM) or Friday (or explicitly enabled for admin)
+  // Check if next week is unlocked: Thursday at/after 21:00 (9:00 PM Gaza time) or Friday (or explicitly enabled for admin)
   const isThursdayAtOrAfter9Pm = dayOfWeek === 4 && currentTimeStr >= "21:00";
   const isFriday = dayOfWeek === 5;
   const isNextWeekUnlocked = alwaysIncludeNextWeek || isThursdayAtOrAfter9Pm || isFriday;
 
   let nextWeek: AllowedWeekDate[] = [];
   if (isNextWeekUnlocked) {
-    const nextSaturday = new Date(currentSaturday);
-    nextSaturday.setDate(nextSaturday.getDate() + 7);
-    nextWeek = buildWeekDays(nextSaturday, true);
+    const nextSaturdayUtc = new Date(currentSaturdayUtc.getTime());
+    nextSaturdayUtc.setUTCDate(nextSaturdayUtc.getUTCDate() + 7);
+    nextWeek = buildWeekDays(nextSaturdayUtc, true);
   }
 
   const allAllowed = [...currentWeek, ...nextWeek];
 
-  let defaultDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  let defaultDate = gazaNow.dateStr;
   if (isFriday || isThursdayAtOrAfter9Pm) {
     defaultDate = nextWeek.length > 0 ? nextWeek[0].date : currentWeek[currentWeek.length - 1].date;
   }

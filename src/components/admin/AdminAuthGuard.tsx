@@ -37,6 +37,9 @@ export default function AdminAuthGuard({ children }: { children: React.ReactNode
         if (err instanceof Error && err.name === "AbortError") {
           return;
         }
+        if (!isMounted) return;
+        setAuthorized(false);
+        router.replace(`/admin/login?redirect=${encodeURIComponent(pathname || "/admin/overview")}&reason=network_error`);
       }
     }
 

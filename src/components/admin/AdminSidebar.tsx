@@ -48,11 +48,16 @@ export default function AdminSidebar({
   });
 
   const handleLogout = async () => {
-    void fetch("/api/proxy/auth/logout", {
-      method: "POST",
-      headers: { "X-Auth-Scope": "admin" },
-      credentials: "same-origin",
-    }).catch(() => { });
+    try {
+      await fetch("/api/proxy/auth/logout", {
+        method: "POST",
+        headers: { "X-Auth-Scope": "admin" },
+        credentials: "same-origin",
+        signal: AbortSignal.timeout(4000),
+      });
+    } catch {
+      // Proceed with local cleanup even if upstream logout timed out
+    }
     await clearAdminAuthSession();
     router.replace("/login");
   };

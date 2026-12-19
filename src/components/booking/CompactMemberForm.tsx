@@ -56,12 +56,13 @@ export default function CompactMemberForm({ onReturnToHub }: CompactMemberFormPr
       return;
     }
 
-    if (!formData.phone.trim() || formData.phone.length < 9) {
+    const phoneDigits = formData.phone.replace(/\D/g, "");
+    if (!phoneDigits || phoneDigits.length < 9) {
       setError(isRTL ? "يرجى إدخال رقم هاتف / واتساب صحيح للتواصل." : "Please enter a valid phone number.");
       return;
     }
 
-    if (!formData.email.trim() || !formData.email.includes("@")) {
+    if (!formData.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
       setError(isRTL ? "يرجى إدخال بريد إلكتروني صالح." : "Please enter a valid email address.");
       return;
     }

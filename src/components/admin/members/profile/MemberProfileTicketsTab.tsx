@@ -97,6 +97,9 @@ export default function MemberProfileTicketsTab({
     <div className="space-y-3">
       {tickets.map((t) => {
         const isResolved = t.status === "resolved";
+        const isClosed = t.status === "closed";
+        const isInProgress = t.status === "in_progress";
+        const isDone = isResolved || isClosed;
         const isUrgent = t.priority === "urgent";
         const isReplying = ticketReplyingId === t.id;
 
@@ -104,7 +107,7 @@ export default function MemberProfileTicketsTab({
           <div
             key={t.id}
             className={`p-4 sm:p-5 rounded-2xl border transition-all space-y-3 shadow-2xs ${
-              isResolved
+              isDone
                 ? "bg-white border-slate-200"
                 : "bg-amber-50/20 border-amber-200"
             }`}
@@ -124,10 +127,14 @@ export default function MemberProfileTicketsTab({
                   className={`px-2.5 py-1 rounded-xl text-xs font-black border ${
                     isResolved
                       ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                      : "bg-amber-50 text-amber-800 border-amber-200"
+                      : isClosed
+                        ? "bg-slate-100 text-slate-700 border-slate-300"
+                        : isInProgress
+                          ? "bg-sky-50 text-sky-800 border-sky-200"
+                          : "bg-amber-50 text-amber-800 border-amber-200"
                   }`}
                 >
-                  {isResolved ? "تم الحل ✅" : "قيد الانتظار 🟡"}
+                  {isResolved ? "تم الحل ✅" : isClosed ? "مغلقة" : isInProgress ? "قيد المعالجة" : "قيد الانتظار 🟡"}
                 </span>
 
                 <button

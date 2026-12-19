@@ -5,6 +5,7 @@
 export function formatWhatsAppNumber(phone: string): string {
   if (!phone) return "";
   let digits = phone.replace(/[^0-9]/g, "");
+  if (!digits) return "";
 
   // Palestinian local format (059xxxxxxx, 056xxxxxxx)
   if (digits.startsWith("0")) {

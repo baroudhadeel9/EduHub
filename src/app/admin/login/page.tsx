@@ -83,6 +83,7 @@ function AdminLoginForm() {
     try {
       const res = await adminLoginApi(email.trim(), password);
       if (res.admin?.role !== "admin") {
+        await clearAdminAuthSession();
         setError("عذراً، هذا الحساب لا يمتلك صلاحيات مدير النظام.");
         setLoading(false);
         return;

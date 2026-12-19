@@ -1,4 +1,4 @@
-export type VisitorStatus = "pending" | "approved" | "rejected";
+export type VisitorStatus = "pending" | "approved" | "rejected" | "attended" | "cancelled";
 
 export interface VisitorRequest {
   id: string;

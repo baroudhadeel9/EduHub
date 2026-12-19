@@ -102,6 +102,7 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
 
   const fetchDues = async () => {
     setLoading(true);
+    setActionError(null);
     try {
       const [res, proofsRes] = await Promise.all([
         getAdminDuesApi({
@@ -115,6 +116,7 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
       setPendingProofs(Array.isArray(proofsRes?.data) ? proofsRes.data : []);
     } catch (err: unknown) {
       console.error("Failed to load dues:", err);
+      setActionError(err instanceof Error ? err.message : (isRTL ? "تعذر تحميل المستحقات المالية." : "Failed to load dues."));
     } finally {
       setLoading(false);
     }
@@ -202,7 +204,7 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
   };
 
   const handleConfirmSettle = async () => {
-    if (!selectedMember) return;
+    if (!selectedMember || settling) return;
     setSettling(true);
     setActionError(null);
 
@@ -233,11 +235,8 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
       });
 
       setActionSuccess(res.message || (isRTL ? "تم تسوية المبلغ وتصفير الرصيد بنجاح!" : "Dues settled and cleared successfully!"));
-
-      setTimeout(() => {
-        setSettleModalOpen(false);
-        fetchDues();
-      }, 700);
+      setSettleModalOpen(false);
+      void fetchDues();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : isRTL ? "فشلت عملية التسوية." : "Settlement failed";
       setActionError(msg);
@@ -465,11 +464,12 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
         proofs={pendingProofs}
         isRTL={isRTL}
         dir={dir}
-        onReviewed={() => {
+        onReviewed={(resultMessage) => {
           setActionSuccess(
-            isRTL
-              ? "تمت مراجعة إشعار الدفع وتحديث حالة المستحقات بنجاح."
-              : "Payment receipt reviewed and dues updated."
+            resultMessage ||
+              (isRTL
+                ? "تمت مراجعة إشعار الدفع وتحديث حالة المستحقات بنجاح."
+                : "Payment receipt reviewed and dues updated.")
           );
           fetchDues();
         }}
@@ -548,7 +548,7 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3">
                             <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-800 font-black flex items-center justify-center shrink-0 border border-slate-200 text-sm">
-                              {member.name.charAt(0)}
+                              {(member.name || "?").charAt(0)}
                             </div>
                             <div className="min-w-0">
                               {isExternal ? (
@@ -560,7 +560,7 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
                                 </div>
                               ) : (
                                 <Link
-                                  href={`/admin/members?id=${member.id}`}
+                                  href={`/admin/members/${member.id}`}
                                   className="font-bold text-slate-900 hover:text-brand-navy flex items-center gap-1.5 transition-colors group"
                                 >
                                   <span className="truncate">{member.name}</span>

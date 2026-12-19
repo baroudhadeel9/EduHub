@@ -64,9 +64,14 @@ export default function CmsMediaPickerModal({
   useEffect(() => {
     if (isOpen) {
       setActiveFilter(filterType ?? "all");
+    }
+  }, [isOpen, filterType]);
+
+  useEffect(() => {
+    if (isOpen) {
       void loadMedia();
     }
-  }, [isOpen, filterType, loadMedia]);
+  }, [isOpen, loadMedia]);
 
   if (!isOpen) return null;
 

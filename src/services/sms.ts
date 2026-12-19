@@ -1,4 +1,4 @@
-import { API_BASE_URL, getAdminHeaders } from "./apiClient";
+import { API_BASE_URL, extractErrorMessage, getAdminHeaders, safeJsonParse } from "./apiClient";
 
 export interface SmsBalanceInfo {
   success: boolean;
@@ -25,22 +25,28 @@ export async function getSmsBalanceApi(): Promise<SmsBalanceInfo> {
     headers: getAdminHeaders(),
     cache: "no-store",
   });
-  if (!response.ok) throw new Error("تعذر جلب رصيد الـ SMS.");
-  return response.json();
+  const data = await safeJsonParse<SmsBalanceInfo>(response);
+  if (!response.ok || !data) {
+    throw new Error(extractErrorMessage(data, response, "تعذر جلب رصيد الـ SMS."));
+  }
+  return data;
 }
 
 export async function getSmsLogsApi(
   type?: string
-): Promise<{ success: boolean; data: SmsLogItem[]; pagination: unknown }> {
+): Promise<{ success: boolean; data: SmsLogItem[]; pagination?: { total?: number; last_page?: number; current_page?: number } }> {
   const url = type
-    ? `${API_BASE_URL}/admin/sms/logs?type=${type}`
+    ? `${API_BASE_URL}/admin/sms/logs?type=${encodeURIComponent(type)}`
     : `${API_BASE_URL}/admin/sms/logs`;
   const response = await fetch(url, {
     headers: getAdminHeaders(),
     cache: "no-store",
   });
-  if (!response.ok) throw new Error("تعذر جلب سجل رسائل الـ SMS.");
-  return response.json();
+  const data = await safeJsonParse<{ success: boolean; data: SmsLogItem[]; pagination?: { total?: number; last_page?: number; current_page?: number } }>(response);
+  if (!response.ok || !data) {
+    throw new Error(extractErrorMessage(data, response, "تعذر جلب سجل رسائل الـ SMS."));
+  }
+  return data;
 }
 
 export async function sendSingleSmsApi(
@@ -53,9 +59,9 @@ export async function sendSingleSmsApi(
     headers: getAdminHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ phone, message, recipient_name: recipientName }),
   });
-  const data = await response.json();
-  if (!response.ok || !data.success) {
-    throw new Error(data.message || "فشل إرسال رسالة الـ SMS.");
+  const data = await safeJsonParse<{ success: boolean; message: string }>(response);
+  if (!response.ok || !data?.success) {
+    throw new Error(extractErrorMessage(data, response, "فشل إرسال رسالة الـ SMS."));
   }
   return data;
 }
@@ -69,9 +75,9 @@ export async function broadcastSmsApi(
     headers: getAdminHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ target, message }),
   });
-  const data = await response.json();
-  if (!response.ok || !data.success) {
-    throw new Error(data.message || "فشل إرسال التعميم الجماعي.");
+  const data = await safeJsonParse<{ success: boolean; message: string; recipients_count: number }>(response);
+  if (!response.ok || !data?.success) {
+    throw new Error(extractErrorMessage(data, response, "فشل إرسال التعميم الجماعي."));
   }
   return data;
 }

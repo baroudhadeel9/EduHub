@@ -16,6 +16,7 @@ const MemberAchievementsTab = dynamic(() => import("./member/MemberAchievementsT
 const MemberSupportTab = dynamic(() => import("./member/MemberSupportTab"), { ssr: false });
 import {
   memberLoginApi,
+  ApiError,
   createMemberBookingApi,
   cancelMemberBookingApi,
   MemberData,
@@ -26,6 +27,7 @@ import {
   getMemberQuotaApi,
   setAdminAuthSession,
 } from "@/services/applications";
+import { resolveSafeAdminRedirectTarget } from "@/components/admin/adminAuthFlow";
 
 interface MemberBookingTabProps {
   onApplyNewMember: () => void;
@@ -246,14 +248,13 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
           .then((freshBookings) => {
             if (!isMounted || !Array.isArray(freshBookings)) return;
             setBookings(
-              freshBookings.map((b: Record<string, unknown>) =>
-                mapRawBookingToMemberBooking(b)
+              freshBookings.map((b: unknown) =>
+                mapRawBookingToMemberBooking((b || {}) as Record<string, unknown>)
               )
             );
           })
           .catch((err: unknown) => {
-            const msg = err instanceof Error ? err.message : "";
-            if (msg.toLowerCase().includes("unauthenticated") || msg.includes("401")) {
+            if (err instanceof ApiError && err.status === 401) {
               if (isMounted) handleAuthExpired();
             }
           });
@@ -271,8 +272,7 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
             });
           })
           .catch((err: unknown) => {
-            const msg = err instanceof Error ? err.message : "";
-            if (msg.toLowerCase().includes("unauthenticated") || msg.includes("401")) {
+            if (err instanceof ApiError && err.status === 401) {
               if (isMounted) handleAuthExpired();
             }
           });
@@ -337,10 +337,10 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
           });
         }
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         if (isCancelled) return;
         const msg = err instanceof Error ? err.message : "";
-        if (msg.toLowerCase().includes("unauthenticated") || msg.includes("401")) {
+        if (err instanceof ApiError && err.status === 401) {
           void clearMemberAuthSession();
           setIsLoggedIn(false);
           setAuthToken("");
@@ -393,7 +393,11 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
             role: "admin",
           },
         });
-        router.push("/admin");
+        const rawRedirect =
+          typeof window !== "undefined"
+            ? new URLSearchParams(window.location.search).get("redirect")
+            : null;
+        router.push(resolveSafeAdminRedirectTarget(rawRedirect));
         return;
       }
 
@@ -439,13 +443,18 @@ export default function MemberBookingTab({ onApplyNewMember }: MemberBookingTabP
     }
   };
 
-  const handleLogout = () => {
-    void fetch("/api/proxy/auth/logout", {
-      method: "POST",
-      headers: { "X-Auth-Scope": "member" },
-      credentials: "same-origin",
-    }).catch(() => { });
-    void clearMemberAuthSession();
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/proxy/auth/logout", {
+        method: "POST",
+        headers: { "X-Auth-Scope": "member" },
+        credentials: "same-origin",
+        signal: AbortSignal.timeout(4000),
+      });
+    } catch {
+      // Proceed with local cleanup even if logout network call times out
+    }
+    await clearMemberAuthSession();
     setIsLoggedIn(false);
     setAuthToken("");
     setMemberData(null);

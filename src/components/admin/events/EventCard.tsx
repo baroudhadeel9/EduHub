@@ -118,10 +118,15 @@ export default function EventCard({
                 <Camera className="w-3 h-3 text-sky-100 shrink-0" />
                 <span>{isRTL ? "تمت الورشة" : "Completed"}</span>
               </span>
+            ) : event.is_registration_open === false || event.allow_registration === false || event.is_deadline_passed || event.is_publish_expired ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-rose-600/95 text-white shadow-sm backdrop-blur-md border border-rose-400/40">
+                <Clock className="w-3 h-3 text-rose-100 shrink-0" />
+                <span>{isRTL ? "التسجيل مغلق" : "Closed"}</span>
+              </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-emerald-600/95 text-white shadow-sm backdrop-blur-md border border-emerald-400/40">
                 <Globe2 className="w-3 h-3 text-emerald-100 shrink-0" />
-                <span>{event.is_deadline_passed ? (isRTL ? "التسجيل منتهٍ" : "Closed") : (isRTL ? "التسجيل متاح" : "Open")}</span>
+                <span>{isRTL ? "التسجيل متاح" : "Open"}</span>
               </span>
             )}
           </div>

@@ -66,6 +66,8 @@ export default function ApplicationDetailModal({
 
   const [notificationChannel, setNotificationChannel] = useState<"both" | "email" | "sms" | "none">("sms");
   const [customSmsMessage, setCustomSmsMessage] = useState<string>("");
+  const actionLockRef = useRef<boolean>(false);
+  const actionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (initialApplication?.fullName) {
@@ -80,6 +82,12 @@ export default function ApplicationDetailModal({
     setApplication(initialApplication);
     setErrorMessage("");
     setMessage("");
+    setPreviewPhoto(null);
+    setCreatedAccount(null);
+    if (!isOpen && actionTimerRef.current) {
+      clearTimeout(actionTimerRef.current);
+      actionTimerRef.current = null;
+    }
 
     if (isOpen && initialApplication?.id) {
       if (!initialApplication.chargerPhotoBase64 && !initialApplication.proofFileBase64) {
@@ -106,8 +114,6 @@ export default function ApplicationDetailModal({
   const [isLoadingChargerPhoto, setIsLoadingChargerPhoto] = useState<boolean>(false);
   const [chargerPhotoError, setChargerPhotoError] = useState<string>("");
   const [isProcessingAction, setIsProcessingAction] = useState<boolean>(false);
-  const actionLockRef = useRef<boolean>(false);
-  const actionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
@@ -133,7 +139,9 @@ export default function ApplicationDetailModal({
     let active = true;
 
     if (application.chargerPhotoBase64) {
-      const mime = application.chargerPhotoMime || "image/jpeg";
+      const safeImageMimes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+      const rawMime = (application.chargerPhotoMime || "image/jpeg").split(";")[0].trim().toLowerCase();
+      const mime = safeImageMimes.includes(rawMime) ? rawMime : "image/jpeg";
       setChargerPhotoBlobUrl(`data:${mime};base64,${application.chargerPhotoBase64}`);
       setIsLoadingChargerPhoto(false);
       setChargerPhotoError("");
@@ -203,7 +211,9 @@ export default function ApplicationDetailModal({
 
     try {
       if (application.proofFileBase64) {
-        const mime = application.proofFileMime || "application/pdf";
+        const safeDownloadMimes = ["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"];
+        const rawMime = (application.proofFileMime || "application/octet-stream").split(";")[0].trim().toLowerCase();
+        const mime = safeDownloadMimes.includes(rawMime) ? rawMime : "application/octet-stream";
         const byteCharacters = atob(application.proofFileBase64);
         const byteNumbers = new Array(byteCharacters.length);
         for (let i = 0; i < byteCharacters.length; i++) {
@@ -284,7 +294,7 @@ export default function ApplicationDetailModal({
     setErrorMessage("");
     setMessage("");
     try {
-      const quota = application.category.includes("طالب") ? 24 : 32;
+      const quota = (application.category || "").includes("طالب") ? 24 : 32;
       const result = await onUpdateStatus(
         application.id,
         "approved",
@@ -299,6 +309,8 @@ export default function ApplicationDetailModal({
             ? "تعذر اعتماد الطلب على الخادم. يرجى المحاولة مرة أخرى."
             : "Could not approve application on server. Please try again."
         );
+        actionLockRef.current = false;
+        setIsProcessingAction(false);
         return;
       }
       setCreatedAccount({
@@ -320,12 +332,15 @@ export default function ApplicationDetailModal({
       setMessage(feedback);
       actionTimerRef.current = setTimeout(() => {
         setMessage("");
+        actionLockRef.current = false;
+        setIsProcessingAction(false);
         onClose();
         router.push("/admin/members");
-      }, 1800);
-    } finally {
+      }, 1500);
+    } catch (err) {
       actionLockRef.current = false;
       setIsProcessingAction(false);
+      setErrorMessage(err instanceof Error ? err.message : (isRTL ? "حدث خطأ غير متوقع." : "Unexpected error."));
     }
   };
 
@@ -343,26 +358,31 @@ export default function ApplicationDetailModal({
             ? "تعذر رفض الطلب على الخادم. يرجى المحاولة مرة أخرى."
             : "Could not reject application on server. Please try again."
         );
+        actionLockRef.current = false;
+        setIsProcessingAction(false);
         return;
       }
       setMessage(isRTL ? "تم رفض الطلب" : "Application rejected");
       actionTimerRef.current = setTimeout(() => {
         setMessage("");
+        actionLockRef.current = false;
+        setIsProcessingAction(false);
         onClose();
-      }, 1200);
-    } finally {
+      }, 1000);
+    } catch (err) {
       actionLockRef.current = false;
       setIsProcessingAction(false);
+      setErrorMessage(err instanceof Error ? err.message : (isRTL ? "حدث خطأ غير متوقع." : "Unexpected error."));
     }
   };
 
-  const isStudent = application.category.includes("طالب");
+  const isStudent = (application.category || "").includes("طالب");
 
   return (
     <div
       dir={dir}
       className="fixed inset-0 z-50 overflow-hidden bg-slate-900/50 backdrop-blur-xs transition-opacity duration-300"
-      onClick={onClose}
+      onClick={() => { if (!isProcessingAction) onClose(); }}
     >
       <div
         className={`fixed inset-y-0 ${

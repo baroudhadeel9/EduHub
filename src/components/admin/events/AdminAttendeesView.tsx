@@ -10,6 +10,7 @@ import {
   deleteAttendeeApi,
 } from "@/services/events";
 import { exportEventAttendeesCsv } from "./exportEventAttendeesCsv";
+import { sanitizeWhatsAppUrl } from "@/utils/url";
 import {
   Users,
   Search,
@@ -143,6 +144,8 @@ export default function AdminAttendeesView({
           type: "success",
           text: isRTL ? "تم تحديث حالة المشترك بنجاح" : "Status updated successfully",
         });
+      } else {
+        throw new Error(res.message);
       }
     } catch (err: unknown) {
       setFeedback({
@@ -193,6 +196,8 @@ export default function AdminAttendeesView({
               ? "تمت إعادة ضبط حالة الحضور"
               : "Attendance status reset",
         });
+      } else {
+        throw new Error(res.message);
       }
     } catch (err: unknown) {
       setFeedback({
@@ -224,6 +229,8 @@ export default function AdminAttendeesView({
           type: "success",
           text: isRTL ? "تم حذف التسجيل بنجاح" : "Registration deleted",
         });
+      } else {
+        throw new Error(res.message);
       }
     } catch (err: unknown) {
       setFeedback({
@@ -520,7 +527,7 @@ export default function AdminAttendeesView({
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-black text-xs flex items-center justify-center shrink-0">
-                            {attendee.name.charAt(0)}
+                            {(attendee.name || "؟").charAt(0)}
                           </div>
                           <div className="min-w-0">
                             <span className="font-bold text-slate-900 block truncate text-xs sm:text-sm">
@@ -531,9 +538,9 @@ export default function AdminAttendeesView({
                                 <span className="text-slate-600 font-mono dir-ltr font-semibold">
                                   {attendee.phone}
                                 </span>
-                                {attendee.whatsapp_link && (
+                                {sanitizeWhatsAppUrl(attendee.whatsapp_link) && (
                                   <a
-                                    href={attendee.whatsapp_link}
+                                    href={sanitizeWhatsAppUrl(attendee.whatsapp_link)}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-emerald-700 hover:text-emerald-800 text-[10px] font-bold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/80 hover:bg-emerald-100 transition-colors inline-block"
@@ -747,7 +754,7 @@ export default function AdminAttendeesView({
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-800 font-black text-xs flex items-center justify-center shrink-0">
-                        {attendee.name.charAt(0)}
+                        {(attendee.name || "؟").charAt(0)}
                       </div>
                       <div className="min-w-0">
                         <span className="font-bold text-slate-950 block truncate text-sm">
@@ -757,9 +764,9 @@ export default function AdminAttendeesView({
                           <span className="text-slate-600 font-mono font-semibold dir-ltr">
                             {attendee.phone}
                           </span>
-                          {attendee.whatsapp_link && (
+                          {sanitizeWhatsAppUrl(attendee.whatsapp_link) && (
                             <a
-                              href={attendee.whatsapp_link}
+                              href={sanitizeWhatsAppUrl(attendee.whatsapp_link)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/80"

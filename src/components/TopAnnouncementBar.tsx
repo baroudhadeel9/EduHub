@@ -91,15 +91,20 @@ export default function TopAnnouncementBar() {
 
     const handleFocus = () => fetchAnnouncement(false);
     const handleForcedSync = () => fetchAnnouncement(true);
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === "eduhub_active_announcement" || e.key === "eduhub_events_last_sync" || e.key === null) {
+        fetchAnnouncement(true);
+      }
+    };
     window.addEventListener("focus", handleFocus);
     window.addEventListener("eduhub_announcement_updated", handleForcedSync);
-    window.addEventListener("storage", handleForcedSync);
+    window.addEventListener("storage", handleStorage);
 
     return () => {
       isMounted = false;
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("eduhub_announcement_updated", handleForcedSync);
-      window.removeEventListener("storage", handleForcedSync);
+      window.removeEventListener("storage", handleStorage);
     };
   }, []);
 

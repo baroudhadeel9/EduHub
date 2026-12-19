@@ -21,6 +21,7 @@ import {
   getAdminAnnouncementApi,
   updateAdminAnnouncementApi,
 } from "@/services/events";
+import { getGazaTodayDateString } from "@/utils/dateTime";
 import {
   CalendarX,
   Plus,
@@ -162,10 +163,8 @@ export default function AdminEventsView() {
 
       if (res.success) {
         setEvents(res.data || []);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const rawCounts = (res as any).counts;
-        if (rawCounts) {
-          setCounts(rawCounts);
+        if (res.counts) {
+          setCounts(res.counts as typeof counts);
         }
         loadAnnouncementInfo();
       }
@@ -320,7 +319,8 @@ export default function AdminEventsView() {
     const prevCounts = { ...counts };
 
     // 1. Optimistic UI update
-    const isFuture = event.event_date ? new Date(event.event_date) >= new Date() : false;
+    const todayGaza = getGazaTodayDateString();
+    const isFuture = event.event_date ? event.event_date.slice(0, 10) >= todayGaza : false;
     const restoredStatus = isFuture ? "scheduled" : "completed";
 
     if (statusFilter === "all") {
@@ -344,10 +344,11 @@ export default function AdminEventsView() {
 
     // 2. Background API call
     try {
-      if (isCurrentlyArchived) {
-        await unarchiveAdminEventApi(event.id);
-      } else {
-        await archiveAdminEventApi(event.id);
+      const res = isCurrentlyArchived
+        ? await unarchiveAdminEventApi(event.id)
+        : await archiveAdminEventApi(event.id);
+      if (!res.success) {
+        throw new Error(res.message || "Failed to update archive status");
       }
       try {
         window.dispatchEvent(new Event("eduhub_events_updated"));

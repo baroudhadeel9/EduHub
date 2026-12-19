@@ -142,6 +142,7 @@ export async function getAdminEventsApi(params?: {
 }): Promise<{
   success: boolean;
   stats?: EventStats;
+  counts?: Record<string, number>;
   data: EventItem[];
   message?: string;
 }> {
@@ -440,10 +441,11 @@ export async function registerForEventApi(
   }
 ): Promise<{
   success: boolean;
+  already_registered?: boolean;
   message?: string;
   data?: {
     id: number;
-    event_id: number;
+    event_id?: number;
     event_title: string;
     status: string;
   };

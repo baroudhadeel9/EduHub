@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import {
@@ -53,6 +53,8 @@ export default function AdminSmsPage() {
   // Logs State
   const [logs, setLogs] = useState<SmsLogItem[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
+  const [totalLoggedCount, setTotalLoggedCount] = useState<number | null>(null);
+  const broadcastLockRef = useRef(false);
 
   // Notification Banner
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -63,14 +65,12 @@ export default function AdminSmsPage() {
     try {
       const data = await getSmsBalanceApi();
       setBalanceInfo(data);
-    } catch {
-      // Fallback
-      setBalanceInfo({
-        success: true,
-        balance: 1096,
-        sender: "EDU HUB",
-        senders: [{ id: "6590", text: "EDU HUB", status: "Active", default: "true" }],
-        total_sent_in_db: 0,
+    } catch (err: unknown) {
+      setBalanceInfo(null);
+      const msg = err instanceof Error ? err.message : "";
+      setFeedback({
+        type: "error",
+        text: msg || (isRTL ? "تعذر جلب رصيد الـ SMS من المزود." : "Failed to load SMS balance."),
       });
     } finally {
       setLoadingBalance(false);
@@ -82,9 +82,16 @@ export default function AdminSmsPage() {
     setLoadingLogs(true);
     try {
       const res = await getSmsLogsApi();
-      setLogs(res.data || []);
-    } catch {
+      const rows = Array.isArray(res.data) ? res.data : [];
+      setLogs(rows);
+      setTotalLoggedCount(typeof res.pagination?.total === "number" ? res.pagination.total : rows.length);
+    } catch (err: unknown) {
       setLogs([]);
+      const msg = err instanceof Error ? err.message : "";
+      setFeedback({
+        type: "error",
+        text: msg || (isRTL ? "تعذر جلب سجل رسائل الـ SMS." : "Failed to load SMS logs."),
+      });
     } finally {
       setLoadingLogs(false);
     }
@@ -128,6 +135,8 @@ export default function AdminSmsPage() {
   };
 
   const executeBroadcast = async () => {
+    if (broadcastLockRef.current) return;
+    broadcastLockRef.current = true;
     setConfirmBroadcastOpen(false);
     setSendingBroadcast(true);
     setFeedback(null);
@@ -148,6 +157,7 @@ export default function AdminSmsPage() {
         text: msg || (isRTL ? "تعذر إرسال التعميم." : "Failed to send broadcast."),
       });
     } finally {
+      broadcastLockRef.current = false;
       setSendingBroadcast(false);
     }
   };
@@ -281,7 +291,7 @@ export default function AdminSmsPage() {
               </div>
               <div className="flex items-baseline gap-2 pt-1">
                 <span className="text-2xl sm:text-3xl font-black text-slate-900 font-mono">
-                  {loadingBalance ? "..." : (balanceInfo?.balance ?? 1096).toLocaleString()}
+                  {loadingBalance ? "..." : (balanceInfo ? balanceInfo.balance.toLocaleString() : "—")}
                 </span>
                 <span className="text-xs font-bold text-slate-500">{isRTL ? "نقطة SMS" : "Credits"}</span>
               </div>
@@ -314,7 +324,7 @@ export default function AdminSmsPage() {
               </div>
               <div className="pt-1 flex items-baseline gap-2">
                 <span className="text-2xl sm:text-3xl font-black text-slate-900 font-mono">
-                  {logs.length}
+                  {balanceInfo?.total_sent_in_db ?? totalLoggedCount ?? logs.length}
                 </span>
                 <span className="text-xs font-bold text-slate-500">{isRTL ? "رسالة" : "messages"}</span>
               </div>
@@ -439,6 +449,7 @@ export default function AdminSmsPage() {
                   <textarea
                     id="broadcast-msg"
                     rows={4}
+                    maxLength={600}
                     value={broadcastMessage}
                     onChange={(e) => setBroadcastMessage(e.target.value)}
                     required
@@ -528,6 +539,7 @@ export default function AdminSmsPage() {
                   <textarea
                     id="single-msg"
                     rows={4}
+                    maxLength={600}
                     required
                     value={singleMessage}
                     onChange={(e) => setSingleMessage(e.target.value)}

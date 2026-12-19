@@ -11,6 +11,7 @@ import {
   updateAdminAnnouncementApi,
   getAdminAnnouncementApi,
 } from "@/services/events";
+import { getGazaTodayDateString } from "@/utils/dateTime";
 import {
   X,
   Sparkles,
@@ -102,20 +103,35 @@ export default function EventFormModal({
   const [imageUrl, setImageUrl] = useState("/images/workshop-freelance.jpg");
   const [previewSrc, setPreviewSrc] = useState("/images/workshop-freelance.jpg");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewBlobRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewBlobRef.current) {
+        URL.revokeObjectURL(previewBlobRef.current);
+        previewBlobRef.current = null;
+      }
+    };
+  }, []);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (!file.type.startsWith("image/")) {
-        setErrorMsg(isRTL ? "يرجى اختيار ملف صورة صالح (JPG, PNG, WebP)." : "Please select a valid image file.");
+      const allowedMimes = ["image/jpeg", "image/png", "image/webp"];
+      if (!allowedMimes.includes(file.type.toLowerCase())) {
+        setErrorMsg(isRTL ? "يرجى اختيار ملف صورة صالح (JPG, PNG, WebP فقط)." : "Please select a valid JPG, PNG, or WebP image file.");
         return;
       }
       if (file.size > 10 * 1024 * 1024) {
         setErrorMsg(isRTL ? "حجم الصورة كبير جداً (الحد الأقصى 10 ميغابايت)." : "Image size exceeds 10MB limit.");
         return;
       }
+      if (previewBlobRef.current) {
+        URL.revokeObjectURL(previewBlobRef.current);
+      }
       setImageFile(file);
       const objUrl = URL.createObjectURL(file);
+      previewBlobRef.current = objUrl;
       setPreviewSrc(objUrl);
       setErrorMsg("");
     }
@@ -188,7 +204,7 @@ export default function EventFormModal({
       setTitle("");
       setTag("EduHub");
       setType("تدريب عملي");
-      const today = new Date().toISOString().split("T")[0];
+      const today = getGazaTodayDateString();
       setEventDate(today);
       setLocation("مساحة إديوهب غزة");
       setDescription("");
@@ -209,7 +225,7 @@ export default function EventFormModal({
     setNewQuestionRequired(false);
     setErrorMsg("");
     setActiveTab("details");
-  }, [eventToEdit, isOpen]);
+  }, [eventToEdit, isOpen, isAnnouncement]);
 
   const handleAddQuestion = () => {
     if (!newQuestionText.trim()) return;
@@ -313,16 +329,20 @@ export default function EventFormModal({
             event_id: savedEvent.id,
             button_label: isRTL ? "سجّل الآن مجاناً" : "Register Free",
           };
-          updateAdminAnnouncementApi(annPayload).catch(() => {});
-          localStorage.setItem("eduhub_active_announcement", JSON.stringify({ ...annPayload, event: savedEvent }));
+          const annRes = await updateAdminAnnouncementApi(annPayload);
+          if (annRes.success) {
+            localStorage.setItem("eduhub_active_announcement", JSON.stringify({ ...annPayload, event: savedEvent }));
+          }
         } catch (annErr) {
           console.error("Failed to set announcement:", annErr);
         }
       } else if (isEditing && eventToEdit && isAnnouncement && !shouldBeAnnouncement) {
         // If this workshop was previously active as announcement, deactivate it
-        updateAdminAnnouncementApi({ enabled: false }).catch(() => {});
         try {
-          localStorage.removeItem("eduhub_active_announcement");
+          const clearRes = await updateAdminAnnouncementApi({ enabled: false });
+          if (clearRes.success) {
+            localStorage.removeItem("eduhub_active_announcement");
+          }
         } catch {}
       }
 

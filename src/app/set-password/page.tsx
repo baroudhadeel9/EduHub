@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, Suspense } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -21,8 +21,19 @@ import {
 
 function SetPasswordForm() {
   const searchParams = useSearchParams();
-  const token = searchParams.get("token") || "";
+  const [token, setToken] = useState(() => (searchParams.get("token") || "").trim());
   const { locale, dir } = useLanguage();
+
+  useEffect(() => {
+    const raw = searchParams.get("token");
+    if (raw) {
+      setToken(raw.trim());
+      if (typeof window !== "undefined" && window.history?.replaceState) {
+        const cleanUrl = window.location.pathname;
+        window.history.replaceState({}, document.title, cleanUrl);
+      }
+    }
+  }, [searchParams]);
   const isRTL = dir === "rtl" || locale === "ar";
   const ArrowBackIcon = isRTL ? ArrowRight : ArrowLeft;
 
@@ -145,10 +156,10 @@ function SetPasswordForm() {
 
               <div className="pt-3">
                 <Link
-                  href="/"
+                  href="/login"
                   className="w-full py-3 px-4 rounded-xl font-bold text-sm bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white shadow-lg shadow-emerald-900/30 transition-all flex items-center justify-center gap-2"
                 >
-                  <span>{isRTL ? "الانتقال إلى بوابة الحجز" : "Go to Booking Portal"}</span>
+                  <span>{isRTL ? "الانتقال إلى تسجيل الدخول وبوابة الحجز" : "Go to Login & Booking Portal"}</span>
                   <ArrowBackIcon className="w-4 h-4 rotate-180" />
                 </Link>
               </div>

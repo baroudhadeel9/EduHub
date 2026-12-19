@@ -77,82 +77,79 @@ export async function getAdminDuesApi(params?: {
   type?: string;
   onlyDebtors?: boolean;
 }): Promise<GetAdminDuesResponse> {
-  try {
-    const searchParams = new URLSearchParams();
-    if (params?.query) searchParams.append("query", params.query);
-    if (params?.type && params.type !== "all") searchParams.append("type", params.type);
-    if (params?.onlyDebtors !== undefined) {
-      searchParams.append("onlyDebtors", String(params.onlyDebtors));
-    }
-
-    const queryStr = searchParams.toString() ? `?${searchParams.toString()}` : "";
-    const response = await fetch(`${API_BASE_URL}/admin/dues${queryStr}`, {
-      method: "GET",
-      headers: getAdminHeaders(),
-      cache: "no-store",
-    });
-
-    if (response.ok) {
-      return await response.json();
-    }
-  } catch {
-    // fallback
+  const searchParams = new URLSearchParams();
+  if (params?.query) searchParams.append("query", params.query);
+  if (params?.type && params.type !== "all") searchParams.append("type", params.type);
+  if (params?.onlyDebtors !== undefined) {
+    searchParams.append("onlyDebtors", String(params.onlyDebtors));
   }
 
-  // Graceful fallback from admin members list if backend dues endpoint isn't reached yet
-  try {
-    const membersRes = await fetch(`${API_BASE_URL}/admin/members`, {
-      method: "GET",
-      headers: getAdminHeaders(),
-      cache: "no-store",
-    });
-    const membersJson = membersRes.ok ? await membersRes.json() : { data: [] };
-    const members = Array.isArray(membersJson?.data) ? membersJson.data : [];
-    const debtors = (members as Array<Record<string, unknown>>)
-      .map((m) => {
-        const extraHours = Number(m.extra_hours || m.extraHours || 0);
-        const dueAmount = Number(m.due_amount || m.dueAmount || m.extra_amount_due || 0);
-        const hourlyRate = Number(m.hourly_extra_rate || m.hourly_rate || 2);
-        return {
-          id: m.id as number | string,
-          name: String(m.name || ""),
-          email: String(m.email || ""),
-          phone: String(m.phone || ""),
-          member_type: String(m.member_type || m.type || "student"),
-          type: String(m.member_type || m.type || "student"),
-          status: String(m.status || "active"),
-          hours_limit: Number(m.hours_limit || m.hoursLimit || 35),
-          hours_used: Number(m.hours_used || m.hoursUsed || 0),
-          extra_hours: extraHours,
-          due_amount: dueAmount,
-          hourly_rate: hourlyRate,
-          month: new Date().toISOString().slice(0, 7),
-          joined_at: (m.joinedDate as string) || null,
-        };
-      })
-      .filter((m) => (params?.onlyDebtors === false ? true : m.due_amount > 0));
+  const queryStr = searchParams.toString() ? `?${searchParams.toString()}` : "";
+  const response = await fetch(`${API_BASE_URL}/admin/dues${queryStr}`, {
+    method: "GET",
+    headers: getAdminHeaders(),
+    cache: "no-store",
+  });
 
-    const totalAmount = debtors.reduce((sum, d) => sum + d.due_amount, 0);
-    const totalExtraHours = debtors.reduce((sum, d) => sum + d.extra_hours, 0);
-
-    return {
-      success: true,
-      data: debtors,
-      count: debtors.length,
-      summary: {
-        total_amount: totalAmount,
-        total_extra_hours: totalExtraHours,
-        total_members_with_dues: debtors.length,
-      },
-    };
-  } catch {
-    return {
-      success: true,
-      data: [],
-      count: 0,
-      summary: { total_amount: 0, total_extra_hours: 0, total_members_with_dues: 0 },
-    };
+  if (response.ok) {
+    return await response.json();
   }
+
+  // Only fall back to /admin/members when /admin/dues is missing (404); surface 401/403/5xx clearly
+  if (response.status !== 404) {
+    const errJson = await response.json().catch(() => null);
+    throw new Error(errJson?.message || `تعذر تحميل المستحقات المالية (HTTP ${response.status}).`);
+  }
+
+  // Legacy fallback from admin members list if backend dues endpoint isn't deployed (404)
+  const membersRes = await fetch(`${API_BASE_URL}/admin/members`, {
+    method: "GET",
+    headers: getAdminHeaders(),
+    cache: "no-store",
+  });
+  if (!membersRes.ok) {
+    const errJson = await membersRes.json().catch(() => null);
+    throw new Error(errJson?.message || `تعذر تحميل المستحقات المالية (HTTP ${membersRes.status}).`);
+  }
+  const membersJson = await membersRes.json().catch(() => ({ data: [] }));
+  const members = Array.isArray(membersJson?.data) ? membersJson.data : [];
+  const debtors = (members as Array<Record<string, unknown>>)
+    .map((m) => {
+      const extraHours = Number(m.extra_hours || m.extraHours || 0);
+      const dueAmount = Number(m.due_amount || m.dueAmount || m.extra_amount_due || 0);
+      const hourlyRate = Number(m.hourly_extra_rate || m.hourly_rate || 2);
+      return {
+        id: m.id as number | string,
+        name: String(m.name || ""),
+        email: String(m.email || ""),
+        phone: String(m.phone || ""),
+        member_type: String(m.member_type || m.type || "student"),
+        type: String(m.member_type || m.type || "student"),
+        status: String(m.status || "active"),
+        hours_limit: Number(m.hours_limit || m.hoursLimit || 35),
+        hours_used: Number(m.hours_used || m.hoursUsed || 0),
+        extra_hours: extraHours,
+        due_amount: dueAmount,
+        hourly_rate: hourlyRate,
+        month: new Date().toISOString().slice(0, 7),
+        joined_at: (m.joinedDate as string) || null,
+      };
+    })
+    .filter((m) => (params?.onlyDebtors === false ? true : m.due_amount > 0));
+
+  const totalAmount = debtors.reduce((sum, d) => sum + d.due_amount, 0);
+  const totalExtraHours = debtors.reduce((sum, d) => sum + d.extra_hours, 0);
+
+  return {
+    success: true,
+    data: debtors,
+    count: debtors.length,
+    summary: {
+      total_amount: totalAmount,
+      total_extra_hours: totalExtraHours,
+      total_members_with_dues: debtors.length,
+    },
+  };
 }
 
 /**
@@ -299,7 +296,7 @@ export async function getDuesHistoryApi(
   memberId?: number | string
 ): Promise<GetDuesHistoryResponse> {
   try {
-    const query = memberId ? `?member_id=${memberId}` : "";
+    const query = memberId ? `?member_id=${encodeURIComponent(String(memberId))}` : "";
     const response = await fetch(`${API_BASE_URL}/admin/dues/history${query}`, {
       method: "GET",
       headers: getAdminHeaders(),
@@ -338,24 +335,31 @@ export async function getAdminPaymentProofsApi(
 
 export async function approvePaymentProofApi(
   id: number,
-  adminNote?: string
+  adminNote?: string,
+  approvedAmount?: number
 ): Promise<{
   success: boolean;
   message: string;
   data?: {
     proof: DuesPaymentProofAdminItem;
-    settlement_id: number;
+    settlement_id: number | null;
     settled_amount: number;
     remaining_due: number;
+    is_partial?: boolean;
     is_dues_locked: boolean;
   };
 }> {
+  const payload: { admin_note?: string; approved_amount?: number } = {};
+  if (adminNote) payload.admin_note = adminNote;
+  if (typeof approvedAmount === "number" && Number.isFinite(approvedAmount) && approvedAmount > 0) {
+    payload.approved_amount = Number(approvedAmount.toFixed(2));
+  }
   const response = await fetch(`${API_BASE_URL}/admin/dues/payment-proofs/${id}/approve`, {
     method: "POST",
     headers: getAdminHeaders({
       "Content-Type": "application/json",
     }),
-    body: JSON.stringify(adminNote ? { admin_note: adminNote } : {}),
+    body: JSON.stringify(payload),
   });
   const resJson = await response.json().catch(() => null);
   if (!response.ok || !resJson?.success) {

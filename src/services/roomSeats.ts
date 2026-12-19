@@ -340,14 +340,28 @@ export async function createRoomClosureApi(payload: {
   end_time?: string | null;
   is_full_day?: boolean;
   reason: string;
-}): Promise<{ success: boolean; message: string; data: RoomClosureItem }> {
+}): Promise<{
+  success: boolean;
+  message: string;
+  warning?: string | null;
+  conflicting_bookings_count?: number;
+  conflicting_visitors_count?: number;
+  data: RoomClosureItem;
+}> {
   const response = await fetch(`${API_BASE_URL}/admin/room-closures`, {
     method: "POST",
     headers: getAdminHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(payload),
   });
 
-  const result = await safeJsonParse<{ success: boolean; message: string; data: RoomClosureItem }>(response);
+  const result = await safeJsonParse<{
+    success: boolean;
+    message: string;
+    warning?: string | null;
+    conflicting_bookings_count?: number;
+    conflicting_visitors_count?: number;
+    data: RoomClosureItem;
+  }>(response);
   if (!response.ok || !result) {
     throw new Error(extractErrorMessage(result, response, "تعذر حفظ إغلاق الصالة."));
   }

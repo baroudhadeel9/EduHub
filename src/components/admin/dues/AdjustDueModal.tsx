@@ -69,11 +69,12 @@ export default function AdjustDueModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    if (parsedAmount <= 0) {
-      setErrorMsg(isRTL ? "يرجى إدخال مبلغ صالح أكبر من الصفر." : "Please enter a valid amount greater than 0");
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 99999) {
+      setErrorMsg(isRTL ? "يرجى إدخال مبلغ صالح بين 0.01 و 99,999." : "Please enter a valid amount between 0.01 and 99,999");
       return;
     }
 
@@ -95,18 +96,16 @@ export default function AdjustDueModal({
         notes: notes.trim() || undefined,
       });
 
-      setSuccessMsg(res.message);
-
-      setTimeout(() => {
-        onSuccess({
-          memberId: member.id,
-          action,
-          amount: parsedAmount,
-          newTotal: newDue,
-          notes: notes.trim() || undefined,
-        });
-        onClose();
-      }, 700);
+      const authoritativeNewTotal =
+        typeof res?.data?.new_due_amount === "number" ? res.data.new_due_amount : newDue;
+      onSuccess({
+        memberId: member.id,
+        action,
+        amount: parsedAmount,
+        newTotal: authoritativeNewTotal,
+        notes: notes.trim() || undefined,
+      });
+      onClose();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : isRTL ? "فشل تعديل المستحق." : "Failed to adjust due";
       setErrorMsg(msg);

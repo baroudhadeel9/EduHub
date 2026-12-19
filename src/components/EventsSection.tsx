@@ -46,6 +46,9 @@ export default function EventsSection() {
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December"
       ];
+      if (!Number.isFinite(m) || m < 1 || m > 12 || !Number.isFinite(d) || !Number.isFinite(y)) {
+        return raw;
+      }
       return `${months[m - 1]} ${d}, ${y}`;
     }
     const arMonths: Record<string, string> = {
@@ -208,14 +211,19 @@ export default function EventsSection() {
 
     const handleFocus = () => fetchLiveEvents(false);
     const handleForcedSync = () => fetchLiveEvents(true);
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === "eduhub_events_last_sync" || e.key === null) {
+        fetchLiveEvents(true);
+      }
+    };
     window.addEventListener("focus", handleFocus);
     window.addEventListener("eduhub_events_updated", handleForcedSync);
-    window.addEventListener("storage", handleForcedSync);
+    window.addEventListener("storage", handleStorage);
 
     return () => {
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("eduhub_events_updated", handleForcedSync);
-      window.removeEventListener("storage", handleForcedSync);
+      window.removeEventListener("storage", handleStorage);
     };
   }, [fetchLiveEvents]);
 
@@ -305,14 +313,18 @@ export default function EventsSection() {
 
   // Touch Swipe Handlers for mobile (finger gestures)
   const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartXRef.current = e.touches[0].clientX;
-    touchStartYRef.current = e.touches[0].clientY;
+    const touch = e.touches[0];
+    if (!touch) return;
+    touchStartXRef.current = touch.clientX;
+    touchStartYRef.current = touch.clientY;
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (touchStartXRef.current === null || touchStartYRef.current === null) return;
-    const touchEndX = e.changedTouches[0].clientX;
-    const touchEndY = e.changedTouches[0].clientY;
+    const touch = e.changedTouches[0];
+    if (!touch) return;
+    const touchEndX = touch.clientX;
+    const touchEndY = touch.clientY;
     const diffX = touchStartXRef.current - touchEndX;
     const diffY = touchStartYRef.current - touchEndY;
 

@@ -77,9 +77,9 @@ export default function SupportTicketsView() {
     fetchTickets();
   }, [fetchTickets]);
 
-  // Calculate count of tickets with no admin reply or still open
+  // Calculate count of tickets awaiting resolution (open or in_progress)
   const unrepliedCount = useMemo(() => {
-    return tickets.filter((t) => !t.admin_reply || t.status === "open").length;
+    return tickets.filter((t) => (!t.admin_reply && t.status !== "closed" && t.status !== "resolved") || t.status === "open" || t.status === "in_progress").length;
   }, [tickets]);
 
   const handleOpenReply = (ticket: SupportTicketItem) => {
@@ -213,7 +213,9 @@ export default function SupportTicketsView() {
           {[
             { id: "all", label: "الكل" },
             { id: "open", label: "لم يتم الرد" },
+            { id: "in_progress", label: "قيد المعالجة" },
             { id: "resolved", label: "تم الحل" },
+            { id: "closed", label: "مغلقة" },
           ].map((st) => (
             <button
               key={st.id}
@@ -249,6 +251,9 @@ export default function SupportTicketsView() {
         ) : (
           tickets.map((ticket) => {
             const isResolved = ticket.status === "resolved";
+            const isClosed = ticket.status === "closed";
+            const isInProgress = ticket.status === "in_progress";
+            const isDone = isResolved || isClosed;
             const isReplying = replyingTicketId === ticket.id;
             const memberProfileUrl = ticket.user?.id ? `/admin/members/${ticket.user.id}` : null;
 
@@ -256,7 +261,7 @@ export default function SupportTicketsView() {
               <div
                 key={ticket.id}
                 className={`p-4 sm:p-6 rounded-2xl sm:rounded-3xl border transition-all space-y-3.5 sm:space-y-4 shadow-2xs ${
-                  isResolved
+                  isDone
                     ? "bg-white border-slate-100 hover:border-slate-200"
                     : "bg-gradient-to-br from-amber-50/20 via-white to-white border-amber-200/80 hover:border-amber-300"
                 }`}
@@ -353,13 +358,27 @@ export default function SupportTicketsView() {
                       className={`px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-black flex items-center gap-1.5 border shadow-2xs ${
                         isResolved
                           ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                          : "bg-amber-50 text-amber-800 border-amber-200"
+                          : isClosed
+                            ? "bg-slate-100 text-slate-700 border-slate-300"
+                            : isInProgress
+                              ? "bg-sky-50 text-sky-800 border-sky-200"
+                              : "bg-amber-50 text-amber-800 border-amber-200"
                       }`}
                     >
                       {isResolved ? (
                         <>
                           <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-600 shrink-0" />
                           <span>تم الحل ✅</span>
+                        </>
+                      ) : isClosed ? (
+                        <>
+                          <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-500 shrink-0" />
+                          <span>مغلقة</span>
+                        </>
+                      ) : isInProgress ? (
+                        <>
+                          <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-sky-600 shrink-0" />
+                          <span>قيد المعالجة</span>
                         </>
                       ) : (
                         <>

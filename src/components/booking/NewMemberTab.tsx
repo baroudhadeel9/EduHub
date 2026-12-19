@@ -291,11 +291,20 @@ export default function NewMemberTab({ onReturnToHub }: NewMemberTabProps) {
   ) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      if (file.size > 20 * 1024 * 1024) {
+      const lowerMime = file.type.toLowerCase();
+      if (lowerMime === "image/svg+xml" || (lowerMime.startsWith("image/") && !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(lowerMime))) {
         setValidationError(
           isRTL
-            ? "حجم الملف يتجاوز الحد الأقصى المسموح (20 MB)."
-            : "File size exceeds 20 MB."
+            ? "صيغة الصورة غير مدعومة (يرجى اختيار JPG أو PNG أو WebP أو PDF)."
+            : "Unsupported image format (use JPG, PNG, WebP, or PDF)."
+        );
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        setValidationError(
+          isRTL
+            ? "حجم الملف يتجاوز الحد الأقصى المسموح (10 MB)."
+            : "File size exceeds 10 MB."
         );
         return;
       }

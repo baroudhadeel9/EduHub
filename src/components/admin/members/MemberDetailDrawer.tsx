@@ -60,7 +60,7 @@ export default function MemberDetailDrawer({
   };
 
   const cleanPhoneForWa = member.phone.replace(/[^0-9]/g, "");
-  const percentage = Math.min(100, Math.round((member.hoursUsed / member.hoursLimit) * 100));
+  const percentage = member.hoursLimit > 0 ? Math.min(100, Math.round((member.hoursUsed / member.hoursLimit) * 100)) : 0;
   const isAccountActive = member.status === "active" || Boolean(member.hasPassword) || Boolean(member.isPasswordSet);
 
   return (

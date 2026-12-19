@@ -66,10 +66,12 @@ export default function ApproveSuccessModal({
   if (!isOpen || !request) return null;
 
   const cleanPhone = request.phone ? request.phone.replace(/[^0-9]/g, "") : "";
-  const formattedPhone = cleanPhone.startsWith("05")
-    ? "970" + cleanPhone.slice(1)
-    : cleanPhone.startsWith("5")
-    ? "970" + cleanPhone
+  const formattedPhone = !cleanPhone
+    ? ""
+    : cleanPhone.startsWith("0")
+    ? "972" + cleanPhone.slice(1)
+    : !cleanPhone.startsWith("972") && !cleanPhone.startsWith("970")
+    ? "972" + cleanPhone
     : cleanPhone;
 
   const seatInfo = request.seatLabel || (request.seatNumber ? `مقعد ${request.seatNumber}` : "");
@@ -81,7 +83,7 @@ export default function ApproveSuccessModal({
   const handleSendWhatsApp = () => {
     if (!formattedPhone) return;
     const waUrl = `https://wa.me/${formattedPhone}?text=${encodeURIComponent(whatsAppMessage)}`;
-    window.open(waUrl, "_blank");
+    window.open(waUrl, "_blank", "noopener,noreferrer");
     setWhatsAppOpened(true);
   };
 
@@ -197,8 +199,9 @@ export default function ApproveSuccessModal({
                 </div>
                 <button
                   type="button"
+                  disabled={sendingEmail}
                   onClick={handleRetryEmail}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-rose-300 text-rose-700 hover:bg-rose-100 font-bold text-xs transition-all cursor-pointer shadow-2xs"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-rose-300 text-rose-700 hover:bg-rose-100 font-bold text-xs transition-all cursor-pointer shadow-2xs disabled:opacity-50"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>{isRTL ? "إعادة المحاولة" : "Retry"}</span>

@@ -13,20 +13,30 @@ export const API_BASE_URL =
 
 export const ADMIN_COOKIE_NAME = "eduhub_admin_token";
 
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 export async function persistHttpOnlyCookie(
   role: "admin" | "member",
   token: string
-): Promise<void> {
-  if (typeof window === "undefined") return;
+): Promise<boolean> {
+  if (typeof window === "undefined") return false;
   try {
-    await fetch("/api/auth/session", {
+    const res = await fetch("/api/auth/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
       body: JSON.stringify({ role, token }),
     });
+    return res.ok;
   } catch {
-    // Non-fatal network warning handled gracefully by auth checks
+    return false;
   }
 }
 

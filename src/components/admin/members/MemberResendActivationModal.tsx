@@ -108,7 +108,7 @@ export function MemberResendActivationModal({
 
     const link = buildWhatsAppLink(phone || member.phone || "", text);
     if (link) {
-      window.open(link, "_blank");
+      window.open(link, "_blank", "noopener,noreferrer");
     }
   };
 

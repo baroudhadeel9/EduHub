@@ -57,11 +57,12 @@ export function isAdminLoginPath(pathname?: string | null): boolean {
 export function resolveSafeAdminRedirectTarget(rawRedirect?: string | null): string {
   if (!rawRedirect) return "/admin/overview";
   const trimmed = rawRedirect.trim();
-  if (!trimmed.startsWith("/admin") || trimmed.startsWith("//")) {
+  const isExactOrSub = trimmed === "/admin" || trimmed.startsWith("/admin/") || trimmed.startsWith("/admin?");
+  if (!isExactOrSub || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
     return "/admin/overview";
   }
   const pathOnly = normalizeAdminPathname(trimmed.split(/[?#]/)[0]);
-  if (!pathOnly.startsWith("/admin") || isAdminLoginPath(pathOnly)) {
+  if ((pathOnly !== "/admin" && !pathOnly.startsWith("/admin/")) || isAdminLoginPath(pathOnly)) {
     return "/admin/overview";
   }
   return trimmed;

@@ -30,7 +30,13 @@ export function AchievementFormView({
 }: AchievementFormViewProps) {
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("project");
-  const [dateAchieved, setDateAchieved] = useState(new Date().toISOString().split("T")[0]);
+  const [dateAchieved, setDateAchieved] = useState(() => {
+    try {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Gaza", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    } catch {
+      return new Date().toISOString().split("T")[0];
+    }
+  });
   const [linkUrl, setLinkUrl] = useState("");
   const [skillsUsed, setSkillsUsed] = useState("");
   const [description, setDescription] = useState("");
@@ -42,9 +48,22 @@ export function AchievementFormView({
   const [coverIndex, setCoverIndex] = useState<number>(0);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const handleFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFilesChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
+    e.target.value = "";
     if (!files.length) return;
+
+    const allowedMimes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    const invalidFile = files.find((f) => !allowedMimes.includes(f.type.toLowerCase()));
+    if (invalidFile) {
+      setFormError("يرجى اختيار صور صالحة بصيغ JPG أو PNG أو WebP أو GIF فقط.");
+      return;
+    }
+    const oversizedFile = files.find((f) => f.size > 10 * 1024 * 1024);
+    if (oversizedFile) {
+      setFormError("حجم كل صورة يجب ألا يتجاوز 10 ميجابايت.");
+      return;
+    }
 
     if (selectedFiles.length + files.length > 10) {
       setFormError("الحد الأقصى للصور هو 10 صور لكل مشروع.");
@@ -52,16 +71,16 @@ export function AchievementFormView({
     }
 
     setFormError(null);
-    const updatedFiles = [...selectedFiles, ...files];
-    setSelectedFiles(updatedFiles);
+    const readFileAsDataUrl = (file: File) =>
+      new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve((reader.result as string) || "");
+        reader.readAsDataURL(file);
+      });
 
-    files.forEach((file) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPreviews((prev) => [...prev, reader.result as string]);
-      };
-      reader.readAsDataURL(file);
-    });
+    const newPreviews = await Promise.all(files.map(readFileAsDataUrl));
+    setSelectedFiles((prev) => [...prev, ...files]);
+    setPreviews((prev) => [...prev, ...newPreviews]);
   };
 
   const handleRemoveImage = (index: number) => {

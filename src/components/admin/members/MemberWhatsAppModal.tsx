@@ -64,7 +64,7 @@ export function MemberWhatsAppModal({
 
   const handleOpenWhatsApp = () => {
     if (!waLink) return;
-    window.open(waLink, "_blank");
+    window.open(waLink, "_blank", "noopener,noreferrer");
   };
 
   const handleCopyMessage = () => {

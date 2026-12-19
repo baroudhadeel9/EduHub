@@ -207,7 +207,8 @@ export default function TransparencyWall({ onOpenDonation }: TransparencyWallPro
   const arcs = budgetItems.reduce<
     Array<{ id: string; arcLength: number; offset: number; color: string }>
   >((acc, item) => {
-    const arcLength = ((Number(item.amount) || 0) / totalBudget) * usableCircumference;
+    const safeAmount = Math.max(0, Number(item.amount) || 0);
+    const arcLength = totalBudget > 0 ? Math.max(0, (safeAmount / totalBudget) * usableCircumference) : 0;
     const offset =
       acc.length === 0
         ? 0
@@ -458,7 +459,7 @@ export default function TransparencyWall({ onOpenDonation }: TransparencyWallPro
                             <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mb-1.5 shadow-inner">
                               <div
                                 className={`${item.colorTheme.barColor} h-full rounded-full transition-all duration-500`}
-                                style={{ width: `${item.percentage * 2}%` }}
+                                style={{ width: `${Math.min(100, Math.max(0, (Number(item.percentage) || 0) * 2))}%` }}
                               />
                             </div>
 

@@ -263,7 +263,21 @@ export default function EventRegistrationModal({
       return;
     }
 
-    // Deadline check
+    // Registration state & deadline checks (note: intentionally stays open past capacity until admin closes)
+    if (
+      event.allow_registration === false ||
+      event.is_registration_open === false ||
+      event.is_future_scheduled
+    ) {
+      dispatch({
+        type: "SET_ERROR",
+        errorMsg: isRTL
+          ? "التسجيل غير متاح لهذه الورشة حالياً."
+          : "Registration is currently closed for this workshop.",
+      });
+      return;
+    }
+
     if (event.is_deadline_passed) {
       dispatch({
         type: "SET_ERROR",

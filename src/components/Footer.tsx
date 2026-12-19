@@ -3,6 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { sanitizeEmailAddress, sanitizeExternalUrl } from "@/utils/url";
 import { useLanguage } from "@/context/LanguageContext";
 import { Mail, Heart } from "lucide-react";
 import { OFFICIAL_ZEFFY_DONATION_URL } from "@/constants/links";
@@ -149,7 +150,7 @@ export default function Footer({ onOpenDonation }: FooterProps) {
               {/* Email */}
               <li>
                 <a
-                  href={`mailto:${t.footer.email}`}
+                  href={`mailto:${sanitizeEmailAddress(t.footer.email) || "eduhubgaza@gmail.com"}`}
                   className="flex items-center gap-3 text-slate-300 hover:text-white transition-colors group"
                 >
                   <Mail className="w-[18px] h-[18px] text-slate-400 group-hover:text-emerald-400 transition-colors shrink-0" />
@@ -163,7 +164,7 @@ export default function Footer({ onOpenDonation }: FooterProps) {
               <li>
                 <a
                   href={
-                    t.footer.instagramUrl ||
+                    sanitizeExternalUrl(t.footer.instagramUrl) ||
                     "https://www.instagram.com/gaza_edhub"
                   }
                   target="_blank"
@@ -195,7 +196,7 @@ export default function Footer({ onOpenDonation }: FooterProps) {
               <li>
                 <a
                   href={
-                    t.footer.linkedinUrl ||
+                    sanitizeExternalUrl(t.footer.linkedinUrl) ||
                     "https://www.linkedin.com/company/gaza-edu-hub/"
                   }
                   target="_blank"
@@ -227,7 +228,7 @@ export default function Footer({ onOpenDonation }: FooterProps) {
               <li>
                 <a
                   href={
-                    t.footer.facebookUrl ||
+                    sanitizeExternalUrl(t.footer.facebookUrl) ||
                     "https://www.facebook.com/share/1BrEBigQbH/"
                   }
                   target="_blank"

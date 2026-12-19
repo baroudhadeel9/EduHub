@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { VisitorRequest } from "./types";
 import { getVisitorPassAvailableSeatsApi } from "@/services/applications";
+import { formatWhatsAppNumber } from "@/utils/whatsapp";
+import { getGazaTodayDateString } from "@/utils/dateTime";
 
 interface AvailableSeatItem {
   id: number;
@@ -174,6 +176,18 @@ export default function VisitorDetailModal({
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                   <span>{isRTL ? "معتمد" : "Approved"}</span>
+                </span>
+              )}
+              {request.status === "attended" && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-sky-600" />
+                  <span>{isRTL ? "حضر فعلياً" : "Attended"}</span>
+                </span>
+              )}
+              {request.status === "cancelled" && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-300">
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
+                  <span>{isRTL ? "ملغي" : "Cancelled"}</span>
                 </span>
               )}
               {request.status === "rejected" && (
@@ -361,9 +375,9 @@ export default function VisitorDetailModal({
                   <div className="flex items-center gap-1.5">
                     {cleanPhoneForWa && (
                       <a
-                        href={`https://wa.me/${cleanPhoneForWa}`}
+                        href={`https://wa.me/${formatWhatsAppNumber(request.phone)}`}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors"
                         title="WhatsApp"
                       >
@@ -435,8 +449,7 @@ export default function VisitorDetailModal({
           {/* ── Footer Actions ── */}
           <div className="p-4 sm:p-5 border-t border-slate-200 bg-white">
             {request.status === "pending" && (() => {
-              const now = new Date();
-              const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+              const todayStr = getGazaTodayDateString();
               const isPastDate = request.visitDate !== "-" && request.visitDate < todayStr;
 
               return (

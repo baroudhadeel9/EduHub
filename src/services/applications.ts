@@ -6,6 +6,7 @@ import {
 import {
   API_BASE_URL,
   ADMIN_COOKIE_NAME,
+  ApiError,
   persistHttpOnlyCookie,
   clearHttpOnlyCookie,
   getAdminHeaders,
@@ -16,6 +17,7 @@ import {
 
 export {
   ADMIN_COOKIE_NAME,
+  ApiError,
   getAdminHeaders,
   getAdminToken,
   safeJsonParse,
@@ -40,8 +42,11 @@ export function getAdminAuthSession(): { token?: string; authenticated: boolean;
     const legacyToken = typeof parsed.token === "string" && parsed.token.trim() ? parsed.token.trim() : null;
     if (legacyToken) {
       // One-time seamless migration away from legacy localStorage tokens into HttpOnly cookie
-      localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify({ authenticated: true, admin: parsed.admin }));
-      void persistHttpOnlyCookie("admin", legacyToken);
+      void persistHttpOnlyCookie("admin", legacyToken).then((ok) => {
+        if (ok) {
+          localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify({ authenticated: true, admin: parsed.admin }));
+        }
+      });
     }
     if (!parsed.authenticated && !legacyToken) {
       return null;
@@ -621,16 +626,22 @@ function notifyMemberSessionChanged() {
 export async function setMemberAuthSession(data: { token?: string; member: MemberData }): Promise<void> {
   if (typeof window !== "undefined") {
     try {
+      if (typeof data.token === "string" && data.token.trim()) {
+        const ok = await persistHttpOnlyCookie("member", data.token.trim());
+        if (!ok) {
+          throw new Error("تعذر حفظ جلسة الدخول الآمنة. يرجى المحاولة مجدداً.");
+        }
+      }
       localStorage.setItem(
         MEMBER_STORAGE_KEY,
         JSON.stringify({ authenticated: true, member: data.member })
       );
-      if (typeof data.token === "string" && data.token.trim()) {
-        await persistHttpOnlyCookie("member", data.token.trim());
-      }
       notifyMemberSessionChanged();
     } catch (e) {
       console.warn("Failed to save member auth session:", e);
+      if (typeof data.token === "string" && data.token.trim()) {
+        throw e;
+      }
     }
   }
 }
@@ -646,11 +657,14 @@ export function getMemberAuthSession(): { token?: string; authenticated: boolean
         }
         const legacyToken = typeof parsed.token === "string" && parsed.token.trim() ? parsed.token.trim() : null;
         if (legacyToken) {
-          localStorage.setItem(
-            MEMBER_STORAGE_KEY,
-            JSON.stringify({ authenticated: true, member: parsed.member })
-          );
-          void persistHttpOnlyCookie("member", legacyToken);
+          void persistHttpOnlyCookie("member", legacyToken).then((ok) => {
+            if (ok) {
+              localStorage.setItem(
+                MEMBER_STORAGE_KEY,
+                JSON.stringify({ authenticated: true, member: parsed.member })
+              );
+            }
+          });
         }
         return { authenticated: true, member: parsed.member };
       }
@@ -691,11 +705,14 @@ export async function getMemberBookingsApi(token?: string) {
     cache: "no-store",
   });
 
-  const result = await response.json();
+  const result = await safeJsonParse<{ message?: string; data?: unknown[] }>(response);
   if (!response.ok) {
-    throw new Error(result.message || "تعذر جلب حجوزات العضو.");
+    throw new ApiError(
+      extractErrorMessage(result, response, "تعذر جلب حجوزات العضو."),
+      response.status
+    );
   }
-  return result.data || [];
+  return result?.data || [];
 }
 
 /**
@@ -716,9 +733,12 @@ export async function getMemberQuotaApi(token?: string) {
     cache: "no-store",
   });
 
-  const result = await response.json();
+  const result = await safeJsonParse<Record<string, unknown>>(response);
   if (!response.ok) {
-    throw new Error(result.message || "تعذر جلب رصيد ساعات العضو.");
+    throw new ApiError(
+      extractErrorMessage(result, response, "تعذر جلب رصيد ساعات العضو."),
+      response.status
+    );
   }
   return result;
 }
@@ -1541,7 +1561,7 @@ export async function getAdminOverviewApi(forceRefresh: boolean = false) {
           hasOverviewEndpoint = false;
         }
       } catch {
-        hasOverviewEndpoint = false;
+        // Transient network/timeout error must not permanently disable the overview endpoint
       }
     }
 
@@ -1678,7 +1698,7 @@ export async function getAdminReportsApi() {
         hasReportsEndpoint = false;
       }
     } catch {
-      hasReportsEndpoint = false;
+      // Transient network/timeout error must not permanently disable the reports endpoint
     }
   }
 
@@ -1766,12 +1786,21 @@ export async function adminLoginApi(
     );
   }
 
-  const adminData = (result.admin || result.user || {
-    id: 1,
-    name: "مدير النظام",
-    email: username,
-    role: "admin",
-  }) as AdminLoginResponse["admin"];
+  const adminData = (result.admin || result.user) as AdminLoginResponse["admin"] | undefined;
+
+  if (!adminData || adminData.role !== "admin") {
+    // Revoke non-admin token immediately and never store it in admin cookie
+    if (result.token) {
+      void fetch(`${API_BASE_URL}/auth/logout`, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${result.token}`,
+        },
+      }).catch(() => {});
+    }
+    throw new Error("هذا الحساب ليس حساب مدير نظام مصرح له بالدخول إلى لوحة الإدارة.");
+  }
 
   const sessionData = {
     token: result.token,
@@ -1789,13 +1818,16 @@ export async function adminLoginApi(
 
 export async function setAdminAuthSession(data: { token?: string; admin: unknown }): Promise<void> {
   if (typeof window !== "undefined") {
+    if (typeof data.token === "string" && data.token.trim()) {
+      const ok = await persistHttpOnlyCookie("admin", data.token.trim());
+      if (!ok) {
+        throw new Error("تعذر حفظ جلسة الدخول الآمنة. يرجى المحاولة مجدداً.");
+      }
+    }
     localStorage.setItem(
       ADMIN_STORAGE_KEY,
       JSON.stringify({ authenticated: true, admin: data.admin })
     );
-    if (typeof data.token === "string" && data.token.trim()) {
-      await persistHttpOnlyCookie("admin", data.token.trim());
-    }
   }
 }
 
