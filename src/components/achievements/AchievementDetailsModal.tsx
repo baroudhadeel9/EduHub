@@ -187,7 +187,10 @@ export function AchievementDetailsModal({
 
               {/* Bottom Thumbnail Strip (if multiple images) */}
               {images.length > 1 && (
-                <div className="p-2 sm:p-3 bg-slate-900 border-t border-slate-800 flex items-center justify-start sm:justify-center gap-2 overflow-x-auto touch-pan-x scrollbar-none">
+                <div
+                  className="p-2 sm:p-3 bg-slate-900 border-t border-slate-800 flex items-center justify-start sm:justify-center gap-2 overflow-x-auto scrollbar-none"
+                  style={{ touchAction: "pan-x pan-y" }}
+                >
                   {images.map((img, idx) => (
                     <button
                       key={img.id || idx}

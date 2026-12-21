@@ -23,6 +23,7 @@ import {
   ExternalLink,
   Clock,
   MapPin,
+  X,
 } from "lucide-react";
 
 export default function EventsSection() {
@@ -36,6 +37,7 @@ export default function EventsSection() {
   const [isInView, setIsInView] = useState(true);
   const [events, setEvents] = useState<EventItem[]>(() => t.eventsSection.items as unknown as EventItem[]);
   const [selectedEventForReg, setSelectedEventForReg] = useState<EventItem | null>(null);
+  const [selectedEventForDetails, setSelectedEventForDetails] = useState<EventItem | null>(null);
 
   // Helper to format Arabic/ISO dates into proper English dates
   const formatEnglishDate = useCallback((raw?: string | null): string => {
@@ -311,38 +313,6 @@ export default function EventsSection() {
     });
   };
 
-  // Touch Swipe Handlers for mobile (finger gestures)
-  const handleTouchStart = (e: React.TouchEvent) => {
-    const touch = e.touches[0];
-    if (!touch) return;
-    touchStartXRef.current = touch.clientX;
-    touchStartYRef.current = touch.clientY;
-  };
-
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartXRef.current === null || touchStartYRef.current === null) return;
-    const touch = e.changedTouches[0];
-    if (!touch) return;
-    const touchEndX = touch.clientX;
-    const touchEndY = touch.clientY;
-    const diffX = touchStartXRef.current - touchEndX;
-    const diffY = touchStartYRef.current - touchEndY;
-
-    // Trigger only if horizontal swipe dominates and exceeds threshold
-    if (Math.abs(diffX) > 35 && Math.abs(diffX) > Math.abs(diffY)) {
-      if (diffX > 0) {
-        // Swiped towards left -> Next card
-        handleScroll("next");
-      } else {
-        // Swiped towards right -> Prev card
-        handleScroll("prev");
-      }
-    }
-
-    touchStartXRef.current = null;
-    touchStartYRef.current = null;
-  };
-
   // Mouse Drag Handlers for desktop trackpads/mice
   const handleMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
@@ -466,13 +436,11 @@ export default function EventsSection() {
           <div
             ref={sliderRef}
             onScroll={updateSliderState}
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUpOrLeave}
             onMouseLeave={handleMouseUpOrLeave}
-            className={`flex items-stretch overflow-x-auto scrollbar-none snap-x snap-mandatory pt-1 pb-6 touch-pan-x cursor-grab active:cursor-grabbing select-none ${isTwoCards
+            className={`flex items-stretch overflow-x-auto overscroll-x-contain scrollbar-none snap-x snap-mandatory pt-1 pb-4 sm:pb-6 cursor-grab active:cursor-grabbing select-none ${isTwoCards
                 ? "justify-start sm:justify-center gap-6 sm:gap-8 md:gap-10 lg:gap-12 max-w-7xl mx-auto -mx-4 sm:mx-auto px-4 sm:px-2"
                 : isOneCard
                   ? "justify-center gap-4 max-w-xl mx-auto px-4"
@@ -481,6 +449,7 @@ export default function EventsSection() {
             style={{
               scrollPaddingLeft: "1rem",
               scrollPaddingRight: "1rem",
+              touchAction: "pan-x pan-y",
               WebkitOverflowScrolling: "touch",
             }}
           >
@@ -573,8 +542,8 @@ export default function EventsSection() {
                         )}
                       </div>
 
-                      {/* Content Body (Optimized typography and padding for mobile) */}
-                      <div className={isTwoCards ? "p-4 sm:p-5 lg:p-6" : "p-4 sm:p-6"}>
+                      {/* Content Body (Compact & balanced across cards on mobile) */}
+                      <div className={isTwoCards ? "p-4 sm:p-5 lg:p-6" : "p-4 sm:p-5"}>
                         {/* Micro Category Tag & Location Row */}
                         <div className="flex items-center justify-between gap-2 mb-2 sm:mb-2.5">
                           {loc.tag ? (
@@ -589,13 +558,32 @@ export default function EventsSection() {
                           </span>
                         </div>
 
-                        <h3 className={`text-base sm:text-lg ${isTwoCards ? "lg:text-xl font-black mb-1.5 sm:mb-2" : "font-black mb-1.5"} text-brand-navy group-hover:text-emerald-700 transition-colors leading-snug`}>
+                        <h3 dir="auto" className={`text-base sm:text-lg ${isTwoCards ? "lg:text-xl font-black mb-1.5 sm:mb-2" : "font-black mb-1.5"} text-brand-navy group-hover:text-emerald-700 transition-colors leading-snug line-clamp-2`}>
                           {loc.title}
                         </h3>
 
-                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal">
+                        <p dir="auto" className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal line-clamp-3 sm:line-clamp-4">
                           {loc.desc}
                         </p>
+
+                        {loc.desc && loc.desc.length > 130 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedEventForDetails({
+                                ...event,
+                                title: loc.title,
+                                desc: loc.desc,
+                                dateBadge: loc.dateBadge,
+                                tag: loc.tag,
+                                location: loc.location,
+                              })
+                            }
+                            className="mt-1.5 inline-flex items-center text-xs font-bold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
+                          >
+                            {isRTL ? "اقرأ المزيد" : "Read more"}
+                          </button>
+                        )}
 
                         {/* Registration Deadline Warning (Only for active events approaching deadline) */}
                         {!isCompleted && event.registration_deadline && !event.is_deadline_passed && (
@@ -612,9 +600,9 @@ export default function EventsSection() {
                     </div>
 
                     {/* Bottom Meta & Action Bar (Compact & Sleek) */}
-                    <div className={`px-4 sm:px-6 ${isTwoCards ? "py-2.5 sm:py-3" : "py-3 sm:py-3.5"} bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-700 group-hover:bg-slate-50 transition-colors`}>
+                    <div className={`px-4 sm:px-5 ${isTwoCards ? "py-2.5 sm:py-3" : "py-3 sm:py-3.5"} bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-700 group-hover:bg-slate-50 transition-colors`}>
                       {isCompleted ? (
-                        <div className="w-full flex items-center justify-between">
+                        <div className="w-full flex flex-wrap items-center justify-between gap-2">
                           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs border border-slate-200/90">
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                             <span>{event.statusBadge || (isRTL ? "تمت الفعالية" : "Completed")}</span>
@@ -707,6 +695,118 @@ export default function EventsSection() {
         )}
 
       </div>
+
+      {/* Event Details Modal (Mobile & Desktop full description reader) */}
+      {selectedEventForDetails && (() => {
+        const detail = selectedEventForDetails;
+        const isCompletedDetail =
+          detail.status === "completed" ||
+          detail.statusBadge === "تمت الورشة" ||
+          detail.statusBadge === "Completed" ||
+          detail.statusBadge === "توثيق ميداني" ||
+          detail.statusBadge === "Field Verified";
+        const isClosedDetail =
+          isCompletedDetail ||
+          detail.is_deadline_passed ||
+          detail.is_registration_open === false ||
+          detail.allow_registration === false;
+        const externalUrl = sanitizeExternalUrl(detail.custom_url);
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs p-0 sm:p-4"
+            onClick={() => setSelectedEventForDetails(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={detail.title}
+              className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[88dvh] flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="relative h-48 sm:h-56 w-full bg-slate-100 shrink-0">
+                <Image
+                  src={detail.image || detail.image_url || "/images/hero-workspace.jpg"}
+                  alt={detail.title || "Event details"}
+                  fill
+                  unoptimized={Boolean(
+                    (detail.image && detail.image.startsWith("/api/")) ||
+                    (detail.image_url && detail.image_url.startsWith("/api/")) ||
+                    (detail.image && detail.image.startsWith("http"))
+                  )}
+                  className="object-cover object-center"
+                />
+                <button
+                  type="button"
+                  onClick={() => setSelectedEventForDetails(null)}
+                  aria-label={isRTL ? "إغلاق" : "Close"}
+                  className="absolute top-3 end-3 w-9 h-9 rounded-full bg-white/95 text-slate-800 shadow-md flex items-center justify-center hover:bg-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+                {detail.dateBadge && (
+                  <span className="absolute bottom-3 start-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 text-slate-800 text-xs font-bold shadow-xs">
+                    <Calendar className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>{detail.dateBadge}</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="p-5 overflow-y-auto space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {detail.tag ? (
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
+                      {detail.tag}
+                    </span>
+                  ) : <span />}
+                  {detail.location && (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
+                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                      <span>{detail.location}</span>
+                    </span>
+                  )}
+                </div>
+
+                <h3 dir="auto" className="text-lg sm:text-xl font-black text-brand-navy leading-snug">
+                  {detail.title}
+                </h3>
+
+                <p dir="auto" className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                  {detail.desc}
+                </p>
+              </div>
+
+              {!isClosedDetail && (
+                <div className="p-4 border-t border-slate-100 bg-slate-50/80 shrink-0">
+                  {externalUrl ? (
+                    <a
+                      href={externalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-xs transition-all"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                      <span>{isRTL ? "سجّل الآن في الورشة" : "Register Now"}</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedEventForDetails(null);
+                        setSelectedEventForReg(detail);
+                      }}
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-xs transition-all cursor-pointer"
+                    >
+                      <CalendarCheck className="w-4 h-4" />
+                      <span>{isRTL ? "سجّل الآن في الورشة" : "Register Now"}</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Workshop Registration Modal (Lazy loaded only when opened) */}
       {selectedEventForReg && (

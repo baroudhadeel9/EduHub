@@ -7,7 +7,6 @@ import {
   getAdminDuesApi,
   settleMemberDuesApi,
   getAdminPaymentProofsApi,
-  toggleMemberBookingBlockApi,
   MemberDueItem,
   GetAdminDuesResponse,
   DuesPaymentProofAdminItem,
@@ -67,38 +66,6 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingProofs, setPendingProofs] = useState<DuesPaymentProofAdminItem[]>([]);
   const [focusedProof, setFocusedProof] = useState<DuesPaymentProofAdminItem | null>(null);
-  const [blockModalMember, setBlockModalMember] = useState<MemberDueItem | null>(null);
-  const [blockReason, setBlockReason] = useState("");
-  const [togglingBlock, setTogglingBlock] = useState(false);
-
-  const openBlockModal = (member: MemberDueItem) => {
-    setBlockModalMember(member);
-    setBlockReason(member.booking_block_reason || (member.due_amount > 0 ? "تراكم مستحقات مالية" : ""));
-  };
-
-  const handleConfirmBlockToggle = async () => {
-    if (!blockModalMember || togglingBlock) return;
-    const shouldBlock = !blockModalMember.booking_blocked;
-    setTogglingBlock(true);
-    setActionError(null);
-    setActionSuccess(null);
-    try {
-      const res = await toggleMemberBookingBlockApi(
-        blockModalMember.id,
-        shouldBlock,
-        shouldBlock ? blockReason.trim() : undefined
-      );
-      setActionSuccess(res.message);
-      setBlockModalMember(null);
-      setBlockReason("");
-      await fetchDues();
-      setTimeout(() => setActionSuccess(null), 6000);
-    } catch (err: unknown) {
-      setActionError(err instanceof Error ? err.message : "تعذر تحديث حالة منع الحجز.");
-    } finally {
-      setTogglingBlock(false);
-    }
-  };
 
   const fetchDues = async () => {
     setLoading(true);
@@ -662,28 +629,13 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
                                 {isCeilingBreached && (
                                   <span
                                     className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200 shrink-0"
-                                    title={isRTL ? "تجاوز سقف المديونية 50 ₪ (محظور من الحجز)" : "Debt ceiling breached"}
+                                  title={isRTL ? "تجاوز سقف المديونية 50 ₪" : "Debt ceiling breached"}
                                   >
                                     <AlertCircle className="w-2.5 h-2.5 text-rose-600 shrink-0" />
                                     <span>{d?.badgeCapExceeded || (isRTL ? "تجاوز السقف" : "Cap Exceeded")}</span>
                                   </span>
                                 )}
                               </div>
-                              {!isExternal && member.booking_blocked ? (
-                                <span
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 max-w-[200px]"
-                                  title={member.booking_block_reason || undefined}
-                                >
-                                  <Lock className="w-2.5 h-2.5 shrink-0" />
-                                  <span className="truncate">
-                                    {isRTL
-                                      ? member.booking_block_reason
-                                        ? `ممنوع: ${member.booking_block_reason}`
-                                        : "ممنوع من الحجز"
-                                      : "Booking Blocked"}
-                                  </span>
-                                </span>
-                              ) : null}
                             </div>
                           ) : (
                             <span className="text-xs text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
@@ -733,41 +685,6 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
                                   >
                                     <Receipt className="w-3.5 h-3.5" />
                                     <span>{isRTL ? "إشعار مرفق" : "Receipt"}</span>
-                                  </button>
-                                )}
-                                {!isExternal && (
-                                  <button
-                                    type="button"
-                                    onClick={() => openBlockModal(member)}
-                                    className={`px-2.5 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer active:scale-95 flex items-center gap-1 border shadow-2xs ${
-                                      member.booking_blocked
-                                        ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200"
-                                        : "bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200"
-                                    }`}
-                                    title={
-                                      member.booking_blocked
-                                        ? isRTL
-                                          ? "رفع المنع والسماح للعضو بالحجز مجدداً"
-                                          : "Unblock member booking"
-                                        : isRTL
-                                        ? "منع العضو من الحجز مع كتابة السبب"
-                                        : "Block member from booking with a reason"
-                                    }
-                                  >
-                                    {member.booking_blocked ? (
-                                      <Unlock className="w-3.5 h-3.5" />
-                                    ) : (
-                                      <Lock className="w-3.5 h-3.5" />
-                                    )}
-                                    <span>
-                                      {member.booking_blocked
-                                        ? isRTL
-                                          ? "رفع المنع"
-                                          : "Unblock"
-                                        : isRTL
-                                        ? "منع الحجز"
-                                        : "Block"}
-                                    </span>
                                   </button>
                                 )}
 
@@ -925,136 +842,6 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
         onSuccess={fetchDues}
         isRTL={isRTL}
       />
-
-      {/* -- Manual Admin Booking Block / Unblock Modal -- */}
-      {blockModalMember && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150"
-          onClick={() => !togglingBlock && setBlockModalMember(null)}
-        >
-          <div
-            dir={dir}
-            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 relative space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => !togglingBlock && setBlockModalMember(null)}
-              className="absolute top-4 end-4 p-1 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="flex items-center gap-3">
-              <div
-                className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border ${
-                  blockModalMember.booking_blocked
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                    : "bg-rose-50 text-rose-700 border-rose-200"
-                }`}
-              >
-                {blockModalMember.booking_blocked ? (
-                  <Unlock className="w-5 h-5" />
-                ) : (
-                  <Lock className="w-5 h-5" />
-                )}
-              </div>
-              <div>
-                <h3 className="text-base sm:text-lg font-black text-brand-navy">
-                  {blockModalMember.booking_blocked
-                    ? isRTL
-                      ? "رفع منع الحجز عن العضو"
-                      : "Unblock Member Booking"
-                    : isRTL
-                    ? "منع العضو من الحجز"
-                    : "Block Member from Booking"}
-                </h3>
-                <p className="text-xs text-slate-500 font-semibold">{blockModalMember.name}</p>
-              </div>
-            </div>
-
-            {blockModalMember.booking_blocked ? (
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 leading-relaxed space-y-1.5">
-                <p>
-                  {isRTL
-                    ? `سيتم رفع المنع عن (${blockModalMember.name}) ليتمكن من حجز المقاعد مباشرة، مع بقاء أي مستحقات مالية مسجلة عليه كما هي.`
-                    : `Booking access will be restored for ${blockModalMember.name} while keeping any recorded dues unchanged.`}
-                </p>
-                {blockModalMember.booking_block_reason && (
-                  <p className="font-bold text-rose-700">
-                    {isRTL ? `السبب السابق: ${blockModalMember.booking_block_reason}` : `Previous reason: ${blockModalMember.booking_block_reason}`}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  {isRTL
-                    ? "اكتب سبب منع العضو من الحجز (مثلاً: تراكم مستحقات مالية، غياب متكرر، أو أي سبب إداري). سيظهر السبب للطالب مباشرة."
-                    : "Enter a reason for blocking this member from booking. The member will see this reason."}
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {["تراكم مستحقات مالية", "غياب متكرر عن الحجوزات", "مراجعة إدارية"].map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setBlockReason(preset)}
-                      className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 cursor-pointer transition-colors"
-                    >
-                      {preset}
-                    </button>
-                  ))}
-                </div>
-                <textarea
-                  rows={3}
-                  value={blockReason}
-                  onChange={(e) => setBlockReason(e.target.value)}
-                  placeholder={isRTL ? "اكتب سبب المنع هنا..." : "Write reason here..."}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15"
-                />
-              </div>
-            )}
-
-            <div className="flex items-center gap-2 pt-1">
-              <button
-                type="button"
-                disabled={togglingBlock}
-                onClick={() => setBlockModalMember(null)}
-                className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
-              >
-                {isRTL ? "إلغاء" : "Cancel"}
-              </button>
-              <button
-                type="button"
-                disabled={togglingBlock}
-                onClick={handleConfirmBlockToggle}
-                className={`flex-1 py-2.5 rounded-xl text-white text-xs font-extrabold shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 ${
-                  blockModalMember.booking_blocked
-                    ? "bg-emerald-600 hover:bg-emerald-700"
-                    : "bg-rose-600 hover:bg-rose-700"
-                }`}
-              >
-                {togglingBlock ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : blockModalMember.booking_blocked ? (
-                  <Unlock className="w-4 h-4" />
-                ) : (
-                  <Lock className="w-4 h-4" />
-                )}
-                <span>
-                  {blockModalMember.booking_blocked
-                    ? isRTL
-                      ? "تأكيد رفع المنع"
-                      : "Confirm Unblock"
-                    : isRTL
-                    ? "تأكيد منع الحجز"
-                    : "Confirm Block"}
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

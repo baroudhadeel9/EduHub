@@ -11,8 +11,9 @@ import {
   getAdminMemberDetailsApi,
   updateAdminMemberApi,
   sendSingleSmsApi,
+  toggleMemberBookingBlockApi,
 } from "@/services/applications";
-import { settleMemberDuesApi, toggleMemberBookingBlockApi } from "@/services/dues";
+import { settleMemberDuesApi } from "@/services/dues";
 import {
   createAdminMemberAchievementApi,
   deleteAdminMemberAchievementApi,

@@ -1992,6 +1992,43 @@ export async function uploadDuesPaymentProofApi(formData: FormData): Promise<{
   return result;
 }
 
+export async function toggleMemberBookingBlockApi(
+  memberId: number | string,
+  blocked: boolean,
+  reason?: string
+): Promise<{
+  success: boolean;
+  message: string;
+  data?: {
+    member_id: number;
+    booking_blocked: boolean;
+    booking_block_reason: string | null;
+    booking_blocked_at: string | null;
+  };
+}> {
+  const response = await fetch(`${API_BASE_URL}/admin/members/${memberId}/booking-block`, {
+    method: "POST",
+    headers: getAdminHeaders({
+      "Content-Type": "application/json",
+    }),
+    body: JSON.stringify({ blocked, reason: reason?.trim() || undefined }),
+  });
+  const resJson = await safeJsonParse<{
+    success: boolean;
+    message: string;
+    data?: {
+      member_id: number;
+      booking_blocked: boolean;
+      booking_block_reason: string | null;
+      booking_blocked_at: string | null;
+    };
+  }>(response);
+  if (!response.ok || !resJson?.success) {
+    throw new Error(extractErrorMessage(resJson, response, "تعذر تحديث حالة منع الحجز للعضو."));
+  }
+  return resJson;
+}
+
 
 
 

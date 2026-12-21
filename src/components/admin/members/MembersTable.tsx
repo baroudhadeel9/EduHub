@@ -17,8 +17,8 @@ import {
   Menu,
 } from "lucide-react";
 import { MemberRecord, MemberType, MemberStatus } from "./data";
-import { getAdminMembersApi, updateAdminMemberApi, deleteAdminMemberApi, renewMemberQuotaApi, renewMembersBulkApi } from "@/services/applications";
-import { Trash2, AlertTriangle, AlertCircle, Loader2, RefreshCw } from "lucide-react";
+import { getAdminMembersApi, updateAdminMemberApi, deleteAdminMemberApi, renewMemberQuotaApi, renewMembersBulkApi, toggleMemberBookingBlockApi } from "@/services/applications";
+import { Trash2, AlertTriangle, AlertCircle, Loader2, RefreshCw, Lock, Unlock, X } from "lucide-react";
 
 const MemberDetailDrawer = dynamic(() => import("./MemberDetailDrawer"), { ssr: false });
 
@@ -50,6 +50,53 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
   const [bulkRenewAllActive, setBulkRenewAllActive] = useState(false);
   const [bulkRenewing, setBulkRenewing] = useState(false);
   const [bulkRenewError, setBulkRenewError] = useState<string | null>(null);
+  const [blockModalMember, setBlockModalMember] = useState<MemberRecord | null>(null);
+  const [blockReason, setBlockReason] = useState("");
+  const [togglingBlock, setTogglingBlock] = useState(false);
+
+  const openBlockModal = (mem: MemberRecord) => {
+    setBlockModalMember(mem);
+    setBlockReason(mem.bookingBlockReason || "");
+  };
+
+  const handleConfirmBlockToggle = async () => {
+    if (!blockModalMember || togglingBlock) return;
+    const shouldBlock = !blockModalMember.bookingBlocked;
+    setTogglingBlock(true);
+    setRenewalFeedback(null);
+    try {
+      const res = await toggleMemberBookingBlockApi(
+        blockModalMember.id,
+        shouldBlock,
+        shouldBlock ? blockReason.trim() : undefined
+      );
+      setMembers((prev) =>
+        prev.map((mem) =>
+          mem.id === blockModalMember.id
+            ? {
+                ...mem,
+                bookingBlocked: Boolean(res.data?.booking_blocked),
+                bookingBlockReason: res.data?.booking_block_reason ?? null,
+              }
+            : mem
+        )
+      );
+      setRenewalFeedback({
+        type: "success",
+        message: res.message,
+      });
+      setBlockModalMember(null);
+      setBlockReason("");
+      setTimeout(() => setRenewalFeedback(null), 6000);
+    } catch (err: unknown) {
+      setRenewalFeedback({
+        type: "error",
+        message: err instanceof Error ? err.message : (isRTL ? "تعذر تحديث حالة منع الحجز." : "Failed to update booking block."),
+      });
+    } finally {
+      setTogglingBlock(false);
+    }
+  };
 
   const handleConfirmRenewQuota = async () => {
     if (!memberToRenew || renewing) return;
@@ -190,6 +237,8 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
             isStopped: Boolean(d.is_stopped ?? d.is_renewal_due),
             isDuesLocked: Boolean(d.is_dues_locked),
             isDuesOverride: Boolean(d.is_dues_override),
+            bookingBlocked: Boolean(d.booking_blocked ?? d.bookingBlocked),
+            bookingBlockReason: (d.booking_block_reason ?? d.bookingBlockReason ?? null) as string | null,
             weeklyBreakdown: Array.isArray(d.weekly_breakdown)
               ? (d.weekly_breakdown as MemberRecord["weeklyBreakdown"])
               : undefined,
@@ -667,6 +716,21 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                             <div className="text-[11px] text-slate-400 font-normal line-clamp-1 max-w-xs">
                               {member.specialty}
                             </div>
+                            {member.bookingBlocked && (
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 max-w-[220px]"
+                                title={member.bookingBlockReason || undefined}
+                              >
+                                <Lock className="w-2.5 h-2.5 shrink-0" />
+                                <span className="truncate">
+                                  {isRTL
+                                    ? member.bookingBlockReason
+                                      ? `ممنوع: ${member.bookingBlockReason}`
+                                      : "ممنوع من الحجز"
+                                    : "Booking Blocked"}
+                                </span>
+                              </span>
+                            )}
                             {member.status !== "suspended" && (
                               <div
                                 onClick={(e) => e.stopPropagation()}
@@ -839,6 +903,35 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                           <Eye className="w-3.5 h-3.5" />
                           <span>{isRTL ? "عرض الملف" : "Profile"}</span>
                           <ChevronIcon className="w-3 h-3 text-slate-400" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openBlockModal(member);
+                          }}
+                          className={`px-2.5 py-1.5 rounded-xl font-bold text-xs transition-colors cursor-pointer flex items-center gap-1 border shadow-2xs ${
+                            member.bookingBlocked
+                              ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200"
+                              : "bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200"
+                          }`}
+                          title={
+                            member.bookingBlocked
+                              ? (isRTL ? "رفع منع الحجز عن العضو" : "Unblock booking")
+                              : (isRTL ? "منع العضو من الحجز مع كتابة السبب" : "Block booking with reason")
+                          }
+                        >
+                          {member.bookingBlocked ? (
+                            <Unlock className="w-3.5 h-3.5" />
+                          ) : (
+                            <Lock className="w-3.5 h-3.5" />
+                          )}
+                          <span>
+                            {member.bookingBlocked
+                              ? (isRTL ? "رفع المنع" : "Unblock")
+                              : (isRTL ? "منع الحجز" : "Block")}
+                          </span>
                         </button>
 
                         {/* Small Trash Delete Icon */}
@@ -1151,6 +1244,128 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
                     <span>{isRTL ? "نعم، حذف نهائي" : "Yes, Delete"}</span>
                   </>
                 )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Manual Admin Booking Block / Unblock Modal ── */}
+      {blockModalMember && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150"
+          onClick={() => !togglingBlock && setBlockModalMember(null)}
+        >
+          <div
+            dir={dir}
+            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 relative space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => !togglingBlock && setBlockModalMember(null)}
+              className="absolute top-4 end-4 p-1 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3">
+              <div
+                className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border ${
+                  blockModalMember.bookingBlocked
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    : "bg-rose-50 text-rose-700 border-rose-200"
+                }`}
+              >
+                {blockModalMember.bookingBlocked ? (
+                  <Unlock className="w-5 h-5" />
+                ) : (
+                  <Lock className="w-5 h-5" />
+                )}
+              </div>
+              <div>
+                <h3 className="text-base sm:text-lg font-black text-slate-900">
+                  {blockModalMember.bookingBlocked
+                    ? (isRTL ? "رفع منع الحجز عن العضو" : "Unblock Member Booking")
+                    : (isRTL ? "منع العضو من الحجز" : "Block Member from Booking")}
+                </h3>
+                <p className="text-xs text-slate-500 font-semibold">{blockModalMember.name}</p>
+              </div>
+            </div>
+
+            {blockModalMember.bookingBlocked ? (
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 leading-relaxed space-y-1.5">
+                <p>
+                  {isRTL
+                    ? `سيتم رفع المنع عن (${blockModalMember.name}) ليتمكن من حجز المقاعد مباشرة.`
+                    : `Booking access will be restored for ${blockModalMember.name}.`}
+                </p>
+                {blockModalMember.bookingBlockReason && (
+                  <p className="font-bold text-rose-700">
+                    {isRTL ? `السبب السابق: ${blockModalMember.bookingBlockReason}` : `Previous reason: ${blockModalMember.bookingBlockReason}`}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  {isRTL
+                    ? "اكتب سبب منع العضو من الحجز (مثلاً: غياب متكرر، مخالفة أنظمة، تراكم مستحقات، أو أي سبب إداري). سيظهر السبب للعضو مباشرة."
+                    : "Enter a reason for blocking this member from booking. The member will see this reason."}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {["غياب متكرر عن الحجوزات", "مخالفة أنظمة المساحة", "تراكم مستحقات مالية", "مراجعة إدارية"].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setBlockReason(preset)}
+                      className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 cursor-pointer transition-colors"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows={3}
+                  value={blockReason}
+                  onChange={(e) => setBlockReason(e.target.value)}
+                  placeholder={isRTL ? "اكتب سبب المنع هنا..." : "Write reason here..."}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15"
+                />
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={togglingBlock}
+                onClick={() => setBlockModalMember(null)}
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+              >
+                {isRTL ? "إلغاء" : "Cancel"}
+              </button>
+              <button
+                type="button"
+                disabled={togglingBlock}
+                onClick={handleConfirmBlockToggle}
+                className={`flex-1 py-2.5 rounded-xl text-white text-xs font-extrabold shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 ${
+                  blockModalMember.bookingBlocked
+                    ? "bg-emerald-600 hover:bg-emerald-700"
+                    : "bg-rose-600 hover:bg-rose-700"
+                }`}
+              >
+                {togglingBlock ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : blockModalMember.bookingBlocked ? (
+                  <Unlock className="w-4 h-4" />
+                ) : (
+                  <Lock className="w-4 h-4" />
+                )}
+                <span>
+                  {blockModalMember.bookingBlocked
+                    ? (isRTL ? "تأكيد رفع المنع" : "Confirm Unblock")
+                    : (isRTL ? "تأكيد منع الحجز" : "Confirm Block")}
+                </span>
               </button>
             </div>
           </div>
