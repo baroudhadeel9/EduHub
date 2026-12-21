@@ -582,24 +582,28 @@ export async function getAdminEventRegistrationsApi(
  */
 export async function updateAttendeeStatusApi(
   attendeeId: number,
-  statusOrPayload:
-    | ("pending" | "accepted" | "rejected" | "waitlisted")
-    | {
-        status?: "pending" | "accepted" | "rejected" | "waitlisted";
-        attendance_status?: "attended" | "absent" | "registered";
-        send_email?: boolean;
-      },
-  sendEmail: boolean = false
-): Promise<{
-  success: boolean;
-  message?: string;
-  data?: EventAttendee;
-}> {
-  try {
-    const payload =
-      typeof statusOrPayload === "string"
-        ? { status: statusOrPayload, send_email: sendEmail }
-        : statusOrPayload;
+    statusOrPayload:
+      | ("pending" | "accepted" | "rejected" | "waitlisted")
+      | {
+          status?: "pending" | "accepted" | "rejected" | "waitlisted";
+          attendance_status?: "attended" | "absent" | "registered";
+          send_email?: boolean;
+          send_sms?: boolean;
+        },
+    sendEmail: boolean = false,
+    sendSms: boolean = false
+  ): Promise<{
+    success: boolean;
+    message?: string;
+    email_sent?: boolean;
+    sms_sent?: boolean;
+    data?: EventAttendee;
+  }> {
+    try {
+      const payload =
+        typeof statusOrPayload === "string"
+          ? { status: statusOrPayload, send_email: sendEmail, send_sms: sendSms }
+          : statusOrPayload;
 
     const res = await fetch(`${API_BASE_URL}/admin/events/registrations/${attendeeId}/status`, {
       method: "PATCH",
@@ -627,7 +631,7 @@ export async function updateAttendeeStatusApi(
  */
 export async function notifyAttendeeApi(
   attendeeId: number,
-  channel: "email" | "whatsapp"
+  channel: "email" | "whatsapp" | "sms"
 ): Promise<{
   success: boolean;
   message?: string;
@@ -661,7 +665,8 @@ export async function notifyAttendeeApi(
 export async function bulkAcceptAttendeesApi(
   eventId: number,
   attendeeIds: number[],
-  sendEmail: boolean = false
+  sendEmail: boolean = false,
+  sendSms: boolean = false
 ): Promise<{
   success: boolean;
   message?: string;
@@ -675,6 +680,7 @@ export async function bulkAcceptAttendeesApi(
         ids: attendeeIds,
         registration_ids: attendeeIds,
         send_email: sendEmail,
+        send_sms: sendSms,
       }),
     });
 
