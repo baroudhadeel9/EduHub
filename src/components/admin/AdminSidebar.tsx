@@ -20,7 +20,9 @@ import {
   LifeBuoy,
   Sparkles,
   LayoutTemplate,
+  ShieldCheck,
 } from "lucide-react";
+import AdminAccountsModal from "@/components/admin/AdminAccountsModal";
 
 interface AdminSidebarProps {
   currentTab: string;
@@ -40,6 +42,7 @@ export default function AdminSidebar({
   const s = t.admin?.sidebar;
 
   const router = useRouter();
+  const [adminsModalOpen, setAdminsModalOpen] = useState(false);
   const [realCounts, setRealCounts] = useState({
     pendingApplications: 0,
     pendingVisitors: 0,
@@ -272,8 +275,17 @@ export default function AdminSidebar({
           </nav>
         </div>
 
-        {/* Bottom Section: Language Switcher & Logout */}
+        {/* Bottom Section: Admin Accounts, Language Switcher & Logout */}
         <div className="p-4 sm:p-5 border-t border-slate-100 bg-slate-50/50 space-y-2.5">
+          <button
+            type="button"
+            onClick={() => setAdminsModalOpen(true)}
+            className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold transition-all shadow-2xs cursor-pointer"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+            <span>{isRTL ? "حسابات الأدمن" : "Admin Accounts"}</span>
+          </button>
+
           {/* Segmented Language Switcher */}
           <div className="p-1 bg-slate-200/60 rounded-xl flex items-center gap-1" dir="ltr">
             <button
@@ -309,6 +321,10 @@ export default function AdminSidebar({
           </button>
         </div>
       </aside>
+      <AdminAccountsModal
+        isOpen={adminsModalOpen}
+        onClose={() => setAdminsModalOpen(false)}
+      />
     </>
   );
 }

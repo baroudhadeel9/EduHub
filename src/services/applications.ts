@@ -2029,6 +2029,62 @@ export async function toggleMemberBookingBlockApi(
   return resJson;
 }
 
+export interface AdminAccountSummary {
+  id: number;
+  name: string;
+  email: string;
+  status: string;
+  is_current: boolean;
+  created_at: string | null;
+}
+
+export async function getAdminAccountsApi(): Promise<{
+  success: boolean;
+  data: AdminAccountSummary[];
+}> {
+  const response = await fetch(`${API_BASE_URL}/admin/admins`, {
+    method: "GET",
+    headers: getAdminHeaders(),
+  });
+  const resJson = await safeJsonParse<{
+    success: boolean;
+    data: AdminAccountSummary[];
+    message?: string;
+  }>(response);
+  if (!response.ok || !resJson?.success) {
+    throw new Error(extractErrorMessage(resJson, response, "تعذر تحميل حسابات الأدمن."));
+  }
+  return resJson;
+}
+
+export async function createAdminAccountApi(payload: {
+  name: string;
+  email: string;
+  password: string;
+  current_admin_password: string;
+}): Promise<{
+  success: boolean;
+  message: string;
+  data: AdminAccountSummary;
+}> {
+  const response = await fetch(`${API_BASE_URL}/admin/admins`, {
+    method: "POST",
+    headers: getAdminHeaders({
+      "Content-Type": "application/json",
+    }),
+    body: JSON.stringify(payload),
+  });
+  const resJson = await safeJsonParse<{
+    success: boolean;
+    message: string;
+    data: AdminAccountSummary;
+  }>(response);
+  if (!response.ok || !resJson?.success) {
+    throw new Error(extractErrorMessage(resJson, response, "تعذر إنشاء حساب الأدمن."));
+  }
+  return resJson;
+}
+
 
 
 
