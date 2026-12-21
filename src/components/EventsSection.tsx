@@ -482,6 +482,8 @@ export default function EventsSection() {
                   event.is_registration_open === false ||
                   event.allow_registration === false;
 
+                const isLongDesc = (loc.desc?.length ?? 0) > 240;
+
                 return (
                   <article
                     key={event.id}
@@ -562,11 +564,11 @@ export default function EventsSection() {
                           {loc.title}
                         </h3>
 
-                        <p dir="auto" className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal line-clamp-3 sm:line-clamp-4">
+                        <p dir="auto" className={`text-xs sm:text-sm text-slate-600 leading-relaxed font-normal ${isLongDesc ? "line-clamp-4" : ""}`}>
                           {loc.desc}
                         </p>
 
-                        {loc.desc && loc.desc.length > 130 && (
+                        {isLongDesc && (
                           <button
                             type="button"
                             onClick={() =>
@@ -581,7 +583,7 @@ export default function EventsSection() {
                             }
                             className="mt-1.5 inline-flex items-center text-xs font-bold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
                           >
-                            {isRTL ? "اقرأ المزيد" : "Read more"}
+                            {isRTL ? "قراءة المزيد" : "Read more"}
                           </button>
                         )}
 
