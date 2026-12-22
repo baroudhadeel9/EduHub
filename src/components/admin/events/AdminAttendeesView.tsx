@@ -7,8 +7,10 @@ import {
   EventAttendee,
   getAllAdminRegistrationsApi,
   updateAttendeeStatusApi,
+  notifyAttendeeApi,
   deleteAttendeeApi,
 } from "@/services/events";
+import AcceptAttendeeChannelModal from "./AcceptAttendeeChannelModal";
 import { exportEventAttendeesCsv } from "./exportEventAttendeesCsv";
 import { sanitizeWhatsAppUrl } from "@/utils/url";
 import {
@@ -86,6 +88,7 @@ export default function AdminAttendeesView({
 
   // Detailed Modal for viewing all answers of an applicant
   const [viewingAttendee, setViewingAttendee] = useState<(EventAttendee & { event_title?: string }) | null>(null);
+  const [acceptModalAttendee, setAcceptModalAttendee] = useState<(EventAttendee & { event_title?: string }) | null>(null);
 
   // Selected event object if filtered by single event
   const selectedEvent = typeof selectedEventId === "number" ? events.find((e) => e.id === selectedEventId) : null;
@@ -129,12 +132,14 @@ export default function AdminAttendeesView({
   // Update Application Acceptance Status
   const handleUpdateStatus = async (
     attendeeId: number,
-    newStatus: "pending" | "accepted" | "rejected"
+    newStatus: "pending" | "accepted" | "rejected",
+    sendEmail: boolean = false,
+    sendSms: boolean = false
   ) => {
     setActionLoadingId(attendeeId);
     setFeedback(null);
     try {
-      const res = await updateAttendeeStatusApi(attendeeId, newStatus, false);
+      const res = await updateAttendeeStatusApi(attendeeId, newStatus, sendEmail, sendSms);
       if (res.success) {
         setAttendees((prev) =>
           prev.map((a) => (a.id === attendeeId ? { ...a, status: newStatus } : a))
@@ -142,7 +147,7 @@ export default function AdminAttendeesView({
         loadData();
         setFeedback({
           type: "success",
-          text: isRTL ? "تم تحديث حالة المشترك بنجاح" : "Status updated successfully",
+          text: res.message || (isRTL ? "تم تحديث حالة المشترك بنجاح" : "Status updated successfully"),
         });
       } else {
         throw new Error(res.message);
@@ -151,6 +156,31 @@ export default function AdminAttendeesView({
       setFeedback({
         type: "error",
         text: err instanceof Error ? err.message : isRTL ? "فشل التحديث" : "Failed to update",
+      });
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  // Notify already-accepted attendee via SMS or Email on server
+  const handleNotifyAttendee = async (attendeeId: number, channel: "email" | "sms") => {
+    setActionLoadingId(attendeeId);
+    setFeedback(null);
+    try {
+      const res = await notifyAttendeeApi(attendeeId, channel);
+      if (res.success) {
+        loadData();
+        setFeedback({
+          type: "success",
+          text: res.message || (isRTL ? "تم إرسال الإشعار بنجاح" : "Notification sent"),
+        });
+      } else {
+        throw new Error(res.message);
+      }
+    } catch (err: unknown) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : isRTL ? "فشل إرسال الإشعار" : "Failed to notify",
       });
     } finally {
       setActionLoadingId(null);
@@ -702,16 +732,40 @@ export default function AdminAttendeesView({
                       {/* Action Buttons */}
                       <td className="py-3 px-4 text-end whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
-                          {/* Quick Accept */}
+                          {/* Quick Accept -> opens server-backed SMS/Email choice modal */}
                           {attendee.status !== "accepted" && (
                             <button
                               type="button"
-                              onClick={() => handleUpdateStatus(attendee.id, "accepted")}
+                              onClick={() => setAcceptModalAttendee(attendee)}
                               disabled={actionLoadingId === attendee.id}
                               title={isRTL ? "قبول المشترك" : "Accept"}
                               className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition-colors cursor-pointer"
                             >
                               <Check className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          {/* Quick Notify for already-accepted attendees */}
+                          {attendee.status === "accepted" && attendee.phone && (
+                            <button
+                              type="button"
+                              onClick={() => handleNotifyAttendee(attendee.id, "sms")}
+                              disabled={actionLoadingId === attendee.id}
+                              title={isRTL ? "إرسال رسالة SMS بالقبول" : "Send Acceptance SMS"}
+                              className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition-colors cursor-pointer"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {attendee.status === "accepted" && attendee.email && (
+                            <button
+                              type="button"
+                              onClick={() => handleNotifyAttendee(attendee.id, "email")}
+                              disabled={actionLoadingId === attendee.id}
+                              title={isRTL ? "إرسال إيميل القبول (Brevo)" : "Send Acceptance Email"}
+                              className="p-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition-colors cursor-pointer"
+                            >
+                              <Mail className="w-3.5 h-3.5" />
                             </button>
                           )}
 
@@ -880,7 +934,7 @@ export default function AdminAttendeesView({
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => handleUpdateStatus(attendee.id, "accepted")}
+                            onClick={() => setAcceptModalAttendee(attendee)}
                             disabled={actionLoadingId === attendee.id}
                             className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
                           >
@@ -1008,6 +1062,19 @@ export default function AdminAttendeesView({
           </div>
         </div>
       )}
+
+      {/* Accept Notification Channel Choice Modal */}
+      <AcceptAttendeeChannelModal
+        attendee={acceptModalAttendee}
+        isRTL={isRTL}
+        onClose={() => setAcceptModalAttendee(null)}
+        onConfirm={({ sendEmail, sendSms }) => {
+          if (!acceptModalAttendee) return;
+          const id = acceptModalAttendee.id;
+          setAcceptModalAttendee(null);
+          void handleUpdateStatus(id, "accepted", sendEmail, sendSms);
+        }}
+      />
     </div>
   );
 }

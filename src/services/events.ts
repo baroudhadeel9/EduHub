@@ -631,7 +631,7 @@ export async function updateAttendeeStatusApi(
  */
 export async function notifyAttendeeApi(
   attendeeId: number,
-  channel: "email" | "whatsapp" | "sms"
+  channel: "email" | "whatsapp" | "sms" | "both"
 ): Promise<{
   success: boolean;
   message?: string;
