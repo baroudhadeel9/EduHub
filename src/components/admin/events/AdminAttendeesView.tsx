@@ -8,6 +8,7 @@ import {
   getAllAdminRegistrationsApi,
   updateAttendeeStatusApi,
   notifyAttendeeApi,
+  notifyAcceptedAttendeesApi,
   deleteAttendeeApi,
 } from "@/services/events";
 import AcceptAttendeeChannelModal from "./AcceptAttendeeChannelModal";
@@ -89,6 +90,8 @@ export default function AdminAttendeesView({
   // Detailed Modal for viewing all answers of an applicant
   const [viewingAttendee, setViewingAttendee] = useState<(EventAttendee & { event_title?: string }) | null>(null);
   const [acceptModalAttendee, setAcceptModalAttendee] = useState<(EventAttendee & { event_title?: string }) | null>(null);
+  const [bulkNotifyOpen, setBulkNotifyOpen] = useState(false);
+  const [bulkNotifyLoading, setBulkNotifyLoading] = useState(false);
 
   // Selected event object if filtered by single event
   const selectedEvent = typeof selectedEventId === "number" ? events.find((e) => e.id === selectedEventId) : null;
@@ -184,6 +187,35 @@ export default function AdminAttendeesView({
       });
     } finally {
       setActionLoadingId(null);
+    }
+  };
+
+  // Notify all accepted unnotified attendees on server
+  const handleBulkNotifyAccepted = async (channel: "email" | "sms" | "both") => {
+    setBulkNotifyLoading(true);
+    setFeedback(null);
+    try {
+      const res = await notifyAcceptedAttendeesApi({
+        eventId: selectedEventId,
+        channel,
+      });
+      if (res.success) {
+        setBulkNotifyOpen(false);
+        loadData();
+        setFeedback({
+          type: "success",
+          text: res.message || (isRTL ? "تم إرسال الإشعارات للمقبولين بنجاح" : "Notifications sent"),
+        });
+      } else {
+        throw new Error(res.message);
+      }
+    } catch (err: unknown) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : isRTL ? "فشل إرسال الإشعارات" : "Failed to notify",
+      });
+    } finally {
+      setBulkNotifyLoading(false);
     }
   };
 
@@ -313,6 +345,17 @@ export default function AdminAttendeesView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {counts.accepted > 0 && (
+            <button
+              type="button"
+              onClick={() => setBulkNotifyOpen(true)}
+              className="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+            >
+              <MessageSquare className="w-4 h-4" />
+              <span>{isRTL ? "إشعار المقبولين (لم يُرسل لهم)" : "Notify Unnotified Accepted"}</span>
+            </button>
+          )}
+
           {/* Form Customizer Shortcut */}
           {onOpenFormCustomizer && (
             <button
@@ -874,7 +917,34 @@ export default function AdminAttendeesView({
                   </div>
 
                   {/* Attendance & Admission Actions Bar */}
-                  <div className="pt-2 flex items-center justify-between gap-2 border-t border-slate-100">
+                  <div className="pt-2 space-y-2 border-t border-slate-100">
+                    {attendee.status === "accepted" && (attendee.phone || attendee.email) && (
+                      <div className="flex items-center gap-2">
+                        {attendee.phone && (
+                          <button
+                            type="button"
+                            onClick={() => handleNotifyAttendee(attendee.id, "sms")}
+                            disabled={actionLoadingId === attendee.id}
+                            className="flex-1 py-1.5 px-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            <span>{isRTL ? "إرسال SMS" : "Send SMS"}</span>
+                          </button>
+                        )}
+                        {attendee.email && (
+                          <button
+                            type="button"
+                            onClick={() => handleNotifyAttendee(attendee.id, "email")}
+                            disabled={actionLoadingId === attendee.id}
+                            className="flex-1 py-1.5 px-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                          >
+                            <Mail className="w-3.5 h-3.5" />
+                            <span>{isRTL ? "إرسال إيميل" : "Send Email"}</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-2">
                     {attendee.status === "accepted" ? (
                       <div className="flex items-center justify-between w-full gap-2">
                         {attendee.attendance_status === "attended" ? (
@@ -965,6 +1035,7 @@ export default function AdminAttendeesView({
                         </button>
                       </div>
                     )}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1075,6 +1146,79 @@ export default function AdminAttendeesView({
           void handleUpdateStatus(id, "accepted", sendEmail, sendSms);
         }}
       />
+
+      {/* Bulk Notify Unnotified Accepted Modal */}
+      {bulkNotifyOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+          onClick={() => !bulkNotifyLoading && setBulkNotifyOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center">
+                  <MessageSquare className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-950">
+                    {isRTL ? "إشعار المقبولين تلقائياً" : "Notify Unnotified Accepted"}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    {isRTL
+                      ? "يرسل فقط للمقبولين الذين لم تصلهم رسالة قبول بعد"
+                      : "Sends only to accepted registrants not yet notified"}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={bulkNotifyLoading}
+                onClick={() => setBulkNotifyOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-2.5">
+              <button
+                type="button"
+                disabled={bulkNotifyLoading}
+                onClick={() => void handleBulkNotifyAccepted("email")}
+                className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold transition-all cursor-pointer"
+              >
+                <Mail className="w-4 h-4" />
+                <span>{isRTL ? "إرسال إيميل القبول (Brevo) للجميع" : "Send Email (Brevo) to All Unnotified"}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={bulkNotifyLoading}
+                onClick={() => void handleBulkNotifyAccepted("sms")}
+                className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold transition-all cursor-pointer"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>{isRTL ? "إرسال رسالة SMS للجميع" : "Send SMS to All Unnotified"}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={bulkNotifyLoading}
+                onClick={() => void handleBulkNotifyAccepted("both")}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 text-emerald-800 border border-emerald-200 text-xs font-bold transition-all cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{isRTL ? "إرسال SMS + إيميل معاً" : "Send Both (SMS + Email)"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

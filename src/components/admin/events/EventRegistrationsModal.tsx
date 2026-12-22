@@ -34,6 +34,7 @@ import {
   Send,
   Sparkles,
   RefreshCw,
+  MessageSquare,
 } from "lucide-react";
 import AcceptAttendeeChannelModal from "./AcceptAttendeeChannelModal";
 
@@ -713,6 +714,20 @@ export default function EventRegistrationsModal({
                           <Phone className="w-3.5 h-3.5 text-emerald-600" />
                           <span>{isRTL ? "واتساب" : "WhatsApp"}</span>
                         </button>
+
+                        {/* Send SMS via TweetSMS */}
+                        {attendee.phone && (
+                          <button
+                            type="button"
+                            onClick={() => handleNotify(attendee.id, "sms")}
+                            disabled={isItemLoading}
+                            className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition-all flex items-center gap-1 shadow-2xs cursor-pointer active:scale-95"
+                            title={isRTL ? "إرسال رسالة SMS بالقبول" : "Send Acceptance SMS"}
+                          >
+                            <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>SMS</span>
+                          </button>
+                        )}
 
                         {/* Send Email via Brevo */}
                         {attendee.email && (

@@ -700,6 +700,44 @@ export async function bulkAcceptAttendeesApi(
 }
 
 /**
+ * Notify all accepted attendees who have not been notified yet
+ */
+export async function notifyAcceptedAttendeesApi(payload: {
+  eventId?: number | "all" | "upcoming";
+  channel: "email" | "sms" | "both";
+}): Promise<{
+  success: boolean;
+  message?: string;
+  sent_count?: number;
+  failed_count?: number;
+  remaining_count?: number;
+}> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/admin/events/registrations/notify-accepted`, {
+      method: "POST",
+      headers: getAdminHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        event_id: payload.eventId ?? "upcoming",
+        channel: payload.channel,
+      }),
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.message || "تعذر إرسال الإشعارات للمقبولين");
+    }
+
+    return data;
+  } catch (error: unknown) {
+    console.error("Error notifying accepted attendees:", error);
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "حدث خطأ أثناء إرسال الإشعارات للمقبولين",
+    };
+  }
+}
+
+/**
  * Delete attendee registration
  */
 export async function deleteAttendeeApi(
