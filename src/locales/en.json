@@ -386,6 +386,18 @@
         "tag": "MCI × EduHub",
         "meta": "Strategic & Mental",
         "image": "/images/workshop-chess.png"
+      },
+      {
+        "id": "event-ai",
+        "title": "AI Workshop for Study & Work: From Everyday Use to Mastery",
+        "dateBadge": "December 23, 2026",
+        "statusBadge": "Completed",
+        "status": "completed",
+        "allow_registration": false,
+        "desc": "EduHub Gaza concluded a hands-on workshop on leveraging AI tools for study and work, guiding students and graduates through Prompt Engineering, NotebookLM workflows, and practical AI productivity.",
+        "tag": "EduHub",
+        "meta": "Hands-on Training",
+        "image": "/images/workshop-dentistry-hall.jpg"
       }
     ]
   },

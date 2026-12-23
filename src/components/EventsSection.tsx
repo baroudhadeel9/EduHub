@@ -121,6 +121,14 @@ export default function EventsSection() {
         ) {
           return true;
         }
+        if (
+          item.id === "event-ai" &&
+          (event.title?.includes("الذكاء الاصطناعي") ||
+            event.title?.toLowerCase().includes("ai workshop") ||
+            event.title?.toLowerCase().includes("artificial intelligence"))
+        ) {
+          return true;
+        }
         return false;
       });
 
