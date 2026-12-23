@@ -23,7 +23,6 @@ import {
   ExternalLink,
   Clock,
   MapPin,
-  X,
 } from "lucide-react";
 
 export default function EventsSection() {
@@ -37,7 +36,8 @@ export default function EventsSection() {
   const [isInView, setIsInView] = useState(true);
   const [events, setEvents] = useState<EventItem[]>(() => t.eventsSection.items as unknown as EventItem[]);
   const [selectedEventForReg, setSelectedEventForReg] = useState<EventItem | null>(null);
-  const [selectedEventForDetails, setSelectedEventForDetails] = useState<EventItem | null>(null);
+  const [expandedEventIds, setExpandedEventIds] = useState<Record<string, boolean>>({});
+  const hasAnyExpanded = Object.values(expandedEventIds).some(Boolean);
 
   // Helper to format Arabic/ISO dates into proper English dates
   const formatEnglishDate = useCallback((raw?: string | null): string => {
@@ -448,7 +448,7 @@ export default function EventsSection() {
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUpOrLeave}
             onMouseLeave={handleMouseUpOrLeave}
-            className={`flex items-stretch overflow-x-auto overscroll-x-contain scrollbar-none snap-x snap-mandatory pt-1 pb-4 sm:pb-6 cursor-grab active:cursor-grabbing select-none ${isTwoCards
+            className={`flex ${hasAnyExpanded ? "items-start" : "items-stretch"} overflow-x-auto overscroll-x-contain scrollbar-none snap-x snap-mandatory pt-1 pb-4 sm:pb-6 cursor-grab active:cursor-grabbing select-none ${isTwoCards
                 ? "justify-start sm:justify-center gap-6 sm:gap-8 md:gap-10 lg:gap-12 max-w-7xl mx-auto -mx-4 sm:mx-auto px-4 sm:px-2"
                 : isOneCard
                   ? "justify-center gap-4 max-w-xl mx-auto px-4"
@@ -491,6 +491,7 @@ export default function EventsSection() {
                   event.allow_registration === false;
 
                 const isLongDesc = (loc.desc?.length ?? 0) > 240;
+                const isExpanded = Boolean(expandedEventIds[String(event.id)]);
 
                 return (
                   <article
@@ -572,7 +573,7 @@ export default function EventsSection() {
                           {loc.title}
                         </h3>
 
-                        <p dir="auto" className={`text-xs sm:text-sm text-slate-600 leading-relaxed font-normal ${isLongDesc ? "line-clamp-4" : ""}`}>
+                        <p dir="auto" className={`text-xs sm:text-sm text-slate-600 leading-relaxed font-normal ${isLongDesc && !isExpanded ? "line-clamp-4" : ""}`}>
                           {loc.desc}
                         </p>
 
@@ -580,18 +581,16 @@ export default function EventsSection() {
                           <button
                             type="button"
                             onClick={() =>
-                              setSelectedEventForDetails({
-                                ...event,
-                                title: loc.title,
-                                desc: loc.desc,
-                                dateBadge: loc.dateBadge,
-                                tag: loc.tag,
-                                location: loc.location,
-                              })
+                              setExpandedEventIds((prev) => ({
+                                ...prev,
+                                [String(event.id)]: !prev[String(event.id)],
+                              }))
                             }
                             className="mt-1.5 inline-flex items-center text-xs font-bold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
                           >
-                            {isRTL ? "قراءة المزيد" : "Read more"}
+                            {isExpanded
+                              ? (isRTL ? "عرض أقل" : "Show less")
+                              : (isRTL ? "قراءة المزيد" : "Read more")}
                           </button>
                         )}
 
@@ -705,118 +704,6 @@ export default function EventsSection() {
         )}
 
       </div>
-
-      {/* Event Details Modal (Mobile & Desktop full description reader) */}
-      {selectedEventForDetails && (() => {
-        const detail = selectedEventForDetails;
-        const isCompletedDetail =
-          detail.status === "completed" ||
-          detail.statusBadge === "تمت الورشة" ||
-          detail.statusBadge === "Completed" ||
-          detail.statusBadge === "توثيق ميداني" ||
-          detail.statusBadge === "Field Verified";
-        const isClosedDetail =
-          isCompletedDetail ||
-          detail.is_deadline_passed ||
-          detail.is_registration_open === false ||
-          detail.allow_registration === false;
-        const externalUrl = sanitizeExternalUrl(detail.custom_url);
-
-        return (
-          <div
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs p-0 sm:p-4"
-            onClick={() => setSelectedEventForDetails(null)}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label={detail.title}
-              className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[88dvh] flex flex-col"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="relative h-48 sm:h-56 w-full bg-slate-100 shrink-0">
-                <Image
-                  src={detail.image || detail.image_url || "/images/hero-workspace.jpg"}
-                  alt={detail.title || "Event details"}
-                  fill
-                  unoptimized={Boolean(
-                    (detail.image && detail.image.startsWith("/api/")) ||
-                    (detail.image_url && detail.image_url.startsWith("/api/")) ||
-                    (detail.image && detail.image.startsWith("http"))
-                  )}
-                  className="object-cover object-center"
-                />
-                <button
-                  type="button"
-                  onClick={() => setSelectedEventForDetails(null)}
-                  aria-label={isRTL ? "إغلاق" : "Close"}
-                  className="absolute top-3 end-3 w-9 h-9 rounded-full bg-white/95 text-slate-800 shadow-md flex items-center justify-center hover:bg-white cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-                {detail.dateBadge && (
-                  <span className="absolute bottom-3 start-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 text-slate-800 text-xs font-bold shadow-xs">
-                    <Calendar className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>{detail.dateBadge}</span>
-                  </span>
-                )}
-              </div>
-
-              <div className="p-5 overflow-y-auto space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {detail.tag ? (
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200/70">
-                      {detail.tag}
-                    </span>
-                  ) : <span />}
-                  {detail.location && (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{detail.location}</span>
-                    </span>
-                  )}
-                </div>
-
-                <h3 dir="auto" className="text-lg sm:text-xl font-black text-brand-navy leading-snug">
-                  {detail.title}
-                </h3>
-
-                <p dir="auto" className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
-                  {detail.desc}
-                </p>
-              </div>
-
-              {!isClosedDetail && (
-                <div className="p-4 border-t border-slate-100 bg-slate-50/80 shrink-0">
-                  {externalUrl ? (
-                    <a
-                      href={externalUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-xs transition-all"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                      <span>{isRTL ? "سجّل الآن في الورشة" : "Register Now"}</span>
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedEventForDetails(null);
-                        setSelectedEventForReg(detail);
-                      }}
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-xs transition-all cursor-pointer"
-                    >
-                      <CalendarCheck className="w-4 h-4" />
-                      <span>{isRTL ? "سجّل الآن في الورشة" : "Register Now"}</span>
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      })()}
 
       {/* Workshop Registration Modal (Lazy loaded only when opened) */}
       {selectedEventForReg && (
