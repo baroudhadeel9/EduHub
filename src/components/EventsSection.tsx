@@ -145,6 +145,16 @@ export default function EventsSection() {
         };
       }
 
+      if (event.title?.includes("من مقاعد الدراسة") || event.title?.includes("سوق العمل")) {
+        return {
+          title: "From Classroom to Career: AI for Study & Job Readiness",
+          desc: "A hands-on workshop bridging university life and the job market using AI—covering core Prompt Engineering, exam preparation strategies, building an ATS-friendly CV, and creating your personal portfolio.",
+          dateBadge: formatEnglishDate(event.event_date || event.dateBadge) || "December 26, 2026",
+          tag: event.tag || "EduHub",
+          location: "EduHub Space",
+        };
+      }
+
       const enDate = formatEnglishDate(event.event_date || event.dateBadge);
 
       return {
