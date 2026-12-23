@@ -514,8 +514,10 @@ export default function EventsSection() {
                         : isTwoCards
                           ? "w-[92vw] max-w-[420px] sm:w-[380px] md:w-[480px] lg:w-[560px] xl:w-[600px] 2xl:w-[620px]"
                           : "w-[85vw] max-w-[340px] sm:w-[360px] md:w-[370px] lg:w-[380px]"
-                      } shrink-0 snap-center sm:snap-start bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-2xs hover:shadow-xl hover:shadow-emerald-950/10 hover:border-emerald-300 hover:-translate-y-1.5 transition-all duration-300 overflow-hidden flex flex-col justify-between group select-none active:scale-[0.99] ${isCompleted ? "cursor-default" : "cursor-pointer"
-                      }`}
+                      } shrink-0 snap-center sm:snap-start bg-white rounded-2xl sm:rounded-3xl border transition-all duration-300 overflow-hidden flex flex-col justify-between group select-none active:scale-[0.99] ${!isRegistrationClosed
+                          ? "border-emerald-300 ring-2 ring-emerald-500/15 shadow-lg shadow-emerald-950/10 hover:shadow-xl hover:shadow-emerald-900/15 hover:-translate-y-1.5"
+                          : "border-slate-200/90 shadow-2xs hover:shadow-xl hover:shadow-emerald-950/10 hover:border-emerald-300 hover:-translate-y-1.5"
+                      } ${isCompleted ? "cursor-default" : "cursor-pointer"}`}
                   >
                     <div>
                       {/* Event Image Container with Zoom & Sheen (Sleek widescreen aspect ratio) */}
@@ -604,6 +606,24 @@ export default function EventsSection() {
                           </button>
                         )}
 
+                        {/* Live Time & Instructor Strip for Active Workshops */}
+                        {!isRegistrationClosed && (event.timeBadge || event.instructor) && (
+                          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                            {event.timeBadge && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200/80 text-[11px] font-bold dir-ltr">
+                                <Clock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                <span>{event.timeBadge}</span>
+                              </span>
+                            )}
+                            {event.instructor && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 text-[11px] font-bold">
+                                <Sparkles className="w-3 h-3 text-emerald-600 shrink-0" />
+                                <span>{isRTL ? `المدربة: ${event.instructor}` : `By ${event.instructor}`}</span>
+                              </span>
+                            )}
+                          </div>
+                        )}
+
                         {/* Registration Deadline Warning (Only for active events approaching deadline) */}
                         {!isCompleted && event.registration_deadline && !event.is_deadline_passed && (
                           <div className={`mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50/90 text-amber-900 border border-amber-200/80 ${isTwoCards ? "text-xs" : "text-[10px] sm:text-[11px]"} font-semibold`}>
@@ -663,9 +683,9 @@ export default function EventsSection() {
                                 dateBadge: loc.dateBadge,
                               })
                             }
-                            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-95"
+                            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-xs shadow-md shadow-emerald-600/20 hover:shadow-lg transition-all cursor-pointer active:scale-95"
                           >
-                            <CalendarCheck className="w-3.5 h-3.5" />
+                            <CalendarCheck className="w-4 h-4" />
                             <span>{isRTL ? "سجّل الآن في الورشة" : "Register Now"}</span>
                           </button>
                         </div>
