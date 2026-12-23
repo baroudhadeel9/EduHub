@@ -148,7 +148,7 @@ export default function EventsSection() {
       if (event.title?.includes("من مقاعد الدراسة") || event.title?.includes("سوق العمل")) {
         return {
           title: "From Classroom to Career: AI for Study & Job Readiness",
-          desc: "A hands-on workshop bridging university life and the job market using AI—covering core Prompt Engineering, exam preparation strategies, building an ATS-friendly CV, and creating your personal portfolio.",
+          desc: "A hands-on workshop bridging university life and the job market using AI (Prompt Engineering, exam strategies, ATS-friendly CV & portfolio). Saturday, Dec 26, 2026 | 12:00 – 2:00 PM | EduHub Space, Gaza (Al-Wehda St., Sundus Bldg, Floor 1).",
           dateBadge: formatEnglishDate(event.event_date || event.dateBadge) || "December 26, 2026",
           tag: event.tag || "EduHub",
           location: "EduHub Space",
