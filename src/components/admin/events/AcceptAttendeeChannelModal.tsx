@@ -1,9 +1,14 @@
 "use client";
 
-import React from "react";
-import { EventAttendee } from "@/services/events";
+import React, { useEffect, useState } from "react";
+import {
+  EventAttendee,
+  EventAcceptancePreview,
+  getEventAcceptancePreviewApi,
+} from "@/services/events";
 import {
   CheckCircle2,
+  Eye,
   Mail,
   MessageSquare,
   Send,
@@ -23,10 +28,30 @@ export default function AcceptAttendeeChannelModal({
   onClose,
   onConfirm,
 }: AcceptAttendeeChannelModalProps) {
+  const [preview, setPreview] = useState<EventAcceptancePreview | null>(null);
+
+  useEffect(() => {
+    if (!attendee?.event_id) {
+      return;
+    }
+    let cancelled = false;
+    void getEventAcceptancePreviewApi(attendee.event_id).then((res) => {
+      if (!cancelled && res.success && res.data) {
+        setPreview(res.data);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [attendee?.event_id]);
+
   if (!attendee) return null;
 
   const hasPhone = Boolean(attendee.phone && attendee.phone.trim());
   const hasEmail = Boolean(attendee.email && attendee.email.trim());
+  const smsPreviewText = preview?.sms_message
+    ? preview.sms_message.replace("{اسم_المشترك}", attendee.name)
+    : null;
 
   return (
     <div
@@ -64,6 +89,23 @@ export default function AcceptAttendeeChannelModal({
         </div>
 
         <div className="p-5 space-y-3">
+          {preview && (
+            <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-1.5 text-[11px]">
+              <div className="flex items-center gap-1.5 font-black text-slate-700">
+                <Eye className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>{isRTL ? "معاينة تفاصيل الرسالة التلقائية:" : "Message Preview:"}</span>
+              </div>
+              <p className="text-slate-600 font-semibold">
+                {preview.date_formatted} • {preview.time_formatted}
+              </p>
+              {smsPreviewText && (
+                <p className="text-slate-700 bg-white border border-slate-200/70 rounded-lg p-2 leading-relaxed">
+                  {smsPreviewText}
+                </p>
+              )}
+            </div>
+          )}
+
           <p className="text-xs sm:text-sm font-bold text-slate-700">
             {isRTL
               ? "هل تريد إرسال رسالة SMS بالقبول أم إرساله عبر الإيميل؟"

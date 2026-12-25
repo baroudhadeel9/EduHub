@@ -626,6 +626,36 @@ export async function updateAttendeeStatusApi(
   }
 }
 
+export interface EventAcceptancePreview {
+  event_id: number;
+  event_title: string;
+  date_formatted: string;
+  time_formatted: string;
+  location: string;
+  sms_message: string;
+  email_subject: string;
+}
+
+/**
+ * Fetch exact server-generated acceptance message preview for a workshop
+ */
+export async function getEventAcceptancePreviewApi(eventId: number): Promise<{
+  success: boolean;
+  data?: EventAcceptancePreview;
+}> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/admin/events/${eventId}/acceptance-preview`, {
+      method: "GET",
+      headers: getAdminHeaders(),
+    });
+    const data = await res.json();
+    if (!res.ok) return { success: false };
+    return data;
+  } catch {
+    return { success: false };
+  }
+}
+
 /**
  * Send notification to attendee (Email via Brevo or WhatsApp direct link)
  */
