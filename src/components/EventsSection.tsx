@@ -75,12 +75,19 @@ export default function EventsSection() {
   const getLocalizedEvent = useCallback(
     (event: EventItem) => {
       if (locale === "ar") {
+        const fastCdnImage =
+          event.title?.includes("من مقاعد الدراسة") || event.title?.includes("سوق العمل")
+            ? "/images/workshop-career-completed.jpg"
+            : event.title?.includes("الذكاء الاصطناعي")
+              ? "/images/workshop-ai-completed.jpg"
+              : null;
         return {
           title: event.title,
           desc: event.desc || event.description,
           dateBadge: event.dateBadge || event.event_date,
           tag: event.tag,
           location: event.location || "مساحة إديوهب",
+          imageOverride: fastCdnImage,
         };
       }
 
@@ -152,6 +159,18 @@ export default function EventsSection() {
           dateBadge: formatEnglishDate(event.event_date || event.dateBadge) || "December 26, 2026",
           tag: event.tag || "EduHub",
           location: "EduHub Space",
+          imageOverride: "/images/workshop-career-completed.jpg",
+        };
+      }
+
+      if (event.title?.includes("الذكاء الاصطناعي")) {
+        return {
+          title: "AI Workshop for Study & Work: From Everyday Use to Mastery",
+          desc: "EduHub Gaza concluded a hands-on workshop on leveraging AI tools for study and work, guiding students and graduates through Prompt Engineering, NotebookLM workflows, and practical AI productivity.",
+          dateBadge: formatEnglishDate(event.event_date || event.dateBadge) || "December 23, 2026",
+          tag: event.tag || "EduHub",
+          location: "EduHub Space",
+          imageOverride: "/images/workshop-ai-completed.jpg",
         };
       }
 
@@ -503,6 +522,12 @@ export default function EventsSection() {
                 const isLongDesc = (loc.desc?.length ?? 0) > 240;
                 const isExpanded = Boolean(expandedEventIds[String(event.id)]);
 
+                const cardImage =
+                  ("imageOverride" in loc && loc.imageOverride) ||
+                  event.image ||
+                  event.image_url ||
+                  "/images/hero-workspace.jpg";
+
                 return (
                   <article
                     key={event.id}
@@ -524,16 +549,13 @@ export default function EventsSection() {
                       <div className={`relative w-full bg-slate-100 overflow-hidden rounded-t-2xl sm:rounded-t-3xl ${isTwoCards ? "h-36 sm:h-40 md:h-44 lg:h-48" : "h-44 sm:h-52 lg:h-56"
                         }`}>
                         <Image
-                          src={event.image || event.image_url || "/images/hero-workspace.jpg"}
+                          src={cardImage}
                           alt={`${loc.title} workshop at EduHub`}
                           fill
                           draggable={false}
-                          quality={92}
-                          unoptimized={Boolean(
-                            (event.image && event.image.startsWith("/api/")) ||
-                            (event.image_url && event.image_url.startsWith("/api/")) ||
-                            (event.image && event.image.startsWith("http"))
-                          )}
+                          quality={88}
+                          priority={idx < 3}
+                          unoptimized={Boolean(cardImage.startsWith("/api/") || cardImage.startsWith("http"))}
                           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 450px"
                           className="object-cover object-center group-hover:scale-105 transition-transform duration-700 ease-out select-none pointer-events-none"
                         />
