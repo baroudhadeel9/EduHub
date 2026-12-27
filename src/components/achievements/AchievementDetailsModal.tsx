@@ -124,11 +124,15 @@ export function AchievementDetailsModal({
               {/* Main Active Image Display */}
               <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] max-h-[300px] sm:max-h-[480px] flex items-center justify-center overflow-hidden bg-black">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={sanitizeExternalUrl(currentImage.url) || ""}
-                  alt={item.title}
-                  className="max-h-full max-w-full object-contain transition-all duration-300"
-                />
+                {sanitizeExternalUrl(currentImage.url) ? (
+                  <img
+                    src={sanitizeExternalUrl(currentImage.url)}
+                    alt={item.title}
+                    className="max-h-full max-w-full object-contain transition-all duration-300"
+                  />
+                ) : (
+                  <div className="text-slate-400 text-xs font-medium">الصورة غير متوفرة</div>
+                )}
 
                 {/* Cover Flag Badge */}
                 {currentImage.is_cover && (
@@ -337,7 +341,6 @@ export function AchievementDetailsModal({
             <button
               type="button"
               onClick={() => {
-                onClose();
                 onDelete(item.id, item.title);
               }}
               className="text-xs font-bold text-rose-600 hover:text-rose-800 flex items-center gap-1.5 px-3 py-1.5 rounded-xl hover:bg-rose-50 transition-colors cursor-pointer"

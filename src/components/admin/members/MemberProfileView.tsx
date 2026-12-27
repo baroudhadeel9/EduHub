@@ -339,10 +339,9 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
   }
 
   const reg = member.registration;
-  const percentage = Math.min(
-    100,
-    Math.round((member.hoursUsed / member.hoursLimit) * 100)
-  );
+  const percentage = member.hoursLimit > 0
+    ? Math.min(100, Math.round((member.hoursUsed / member.hoursLimit) * 100))
+    : 0;
 
   const handleToggleStatus = async () => {
     if (!member) return;
@@ -567,7 +566,7 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
             <div className="flex items-center gap-2 sm:gap-3 text-xs text-slate-500 flex-wrap pt-2 border-t border-slate-100 font-medium">
               <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 text-slate-700 border border-slate-200/70 font-mono text-[11px]">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>{isRTL ? `الهوية: ${reg?.nationalId || member.nationalId || "401982736"}` : `ID: ${reg?.nationalId || member.nationalId}`}</span>
+                <span>{isRTL ? `الهوية: ${reg?.nationalId || member.nationalId || "غير مسجل"}` : `ID: ${reg?.nationalId || member.nationalId || "N/A"}`}</span>
               </div>
 
               <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 text-slate-700 border border-slate-200/70 font-mono text-[11px]" dir="ltr">

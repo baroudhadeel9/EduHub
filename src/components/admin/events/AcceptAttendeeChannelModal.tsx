@@ -28,29 +28,47 @@ export default function AcceptAttendeeChannelModal({
   onClose,
   onConfirm,
 }: AcceptAttendeeChannelModalProps) {
-  const [preview, setPreview] = useState<EventAcceptancePreview | null>(null);
+  const [previewState, setPreviewState] = useState<{
+    eventId: number;
+    data: EventAcceptancePreview | null;
+  }>({ eventId: 0, data: null });
+
+  const targetEventId = attendee?.event_id ?? null;
 
   useEffect(() => {
-    if (!attendee?.event_id) {
+    if (!targetEventId) {
       return;
     }
     let cancelled = false;
-    void getEventAcceptancePreviewApi(attendee.event_id).then((res) => {
-      if (!cancelled && res.success && res.data) {
-        setPreview(res.data);
+    void getEventAcceptancePreviewApi(targetEventId).then((res) => {
+      if (!cancelled) {
+        setPreviewState({
+          eventId: targetEventId,
+          data: res.success && res.data ? res.data : null,
+        });
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [attendee?.event_id]);
+  }, [targetEventId]);
+
+  useEffect(() => {
+    if (!attendee) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [attendee, onClose]);
 
   if (!attendee) return null;
 
+  const preview = previewState.eventId === attendee.event_id ? previewState.data : null;
   const hasPhone = Boolean(attendee.phone && attendee.phone.trim());
   const hasEmail = Boolean(attendee.email && attendee.email.trim());
   const smsPreviewText = preview?.sms_message
-    ? preview.sms_message.replace("{اسم_المشترك}", attendee.name)
+    ? preview.sms_message.replaceAll("{اسم_المشترك}", attendee.name)
     : null;
 
   return (

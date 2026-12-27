@@ -23,7 +23,11 @@ export async function GET(
     return new NextResponse(null, { status: 400 });
   }
 
-  const targetUrl = `${BACKEND_TARGET}/events/${id}/image`;
+  const rawVersion = req.nextUrl.searchParams.get("v");
+  const safeVersion = rawVersion && /^[a-zA-Z0-9_-]{1,64}$/.test(rawVersion) ? rawVersion : null;
+  const targetUrl = safeVersion
+    ? `${BACKEND_TARGET}/events/${id}/image?v=${encodeURIComponent(safeVersion)}`
+    : `${BACKEND_TARGET}/events/${id}/image`;
 
   try {
     let res = await fetch(targetUrl, {
@@ -37,7 +41,10 @@ export async function GET(
       (targetUrl.includes("127.0.0.1") || targetUrl.includes("localhost"))
     ) {
       try {
-        res = await fetch(`${CLOUD_FALLBACK}/events/${id}/image`, {
+        const fallbackUrl = safeVersion
+          ? `${CLOUD_FALLBACK}/events/${id}/image?v=${encodeURIComponent(safeVersion)}`
+          : `${CLOUD_FALLBACK}/events/${id}/image`;
+        res = await fetch(fallbackUrl, {
           cache: "no-store",
           signal: AbortSignal.timeout(15000),
         });
@@ -52,12 +59,17 @@ export async function GET(
     const normalizedMime = rawContentType.split(";")[0].trim().toLowerCase();
     const allowedMimes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
     const contentType = allowedMimes.includes(normalizedMime) ? normalizedMime : "image/jpeg";
+    const upstreamCache = res.headers.get("cache-control");
+    const cacheControl =
+      upstreamCache && (upstreamCache.includes("private") || upstreamCache.includes("no-store"))
+        ? "private, no-store"
+        : upstreamCache || "public, max-age=3600, stale-while-revalidate=300";
 
     return new NextResponse(res.body, {
       status: 200,
       headers: {
         "Content-Type": contentType,
-        "Cache-Control": "public, max-age=3600, stale-while-revalidate=300",
+        "Cache-Control": cacheControl,
         "X-Content-Type-Options": "nosniff",
       },
     });

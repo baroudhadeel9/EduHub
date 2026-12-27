@@ -45,11 +45,17 @@ export default function EventCard({
   const cardT = (t.admin as Record<string, any>)?.events?.card;
 
   const isArchived = Boolean(event.is_archived || event.status === "archived");
-  const rawImage = event.image || event.image_url || "/images/hero-workspace.jpg";
-  const [imgSrc, setImgSrc] = useState(rawImage);
+  const resolveAdminImageUrl = (raw?: string | null) => {
+    const src = raw || "/images/hero-workspace.jpg";
+    if (src.startsWith("/api/events/")) {
+      return `/api/proxy/admin${src.replace(/^\/api/, "")}`;
+    }
+    return src;
+  };
+  const [imgSrc, setImgSrc] = useState(() => resolveAdminImageUrl(event.image || event.image_url));
 
   useEffect(() => {
-    setImgSrc(event.image || event.image_url || "/images/hero-workspace.jpg");
+    setImgSrc(resolveAdminImageUrl(event.image || event.image_url));
   }, [event.image, event.image_url]);
 
   return (
@@ -82,7 +88,7 @@ export default function EventCard({
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent pointer-events-none" />
 
           {/* Top Start: Date Badge + Scheduled indicator */}
-          <div className="absolute top-3 start-3 sm:top-3.5 start-3.5 z-10 flex flex-col items-start gap-1.5 pointer-events-none">
+          <div className="absolute top-3 start-3 sm:top-3.5 sm:start-3.5 z-10 flex flex-col items-start gap-1.5 pointer-events-none">
             <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-white/95 text-slate-800 shadow-sm backdrop-blur-md border border-white/60">
               <Calendar className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>{event.dateBadge || event.event_date}</span>
@@ -102,7 +108,7 @@ export default function EventCard({
           </div>
 
           {/* Top End: Publication & Lifecycle Status Badge */}
-          <div className="absolute top-3 end-3 sm:top-3.5 end-3.5 z-10 flex items-center gap-1.5 pointer-events-none">
+          <div className="absolute top-3 end-3 sm:top-3.5 sm:end-3.5 z-10 flex items-center gap-1.5 pointer-events-none">
             {isArchived ? (
               <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-amber-500/95 text-white shadow-sm backdrop-blur-md border border-amber-300/40">
                 <Archive className="w-3 h-3 text-amber-100 shrink-0" />

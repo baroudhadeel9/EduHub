@@ -38,27 +38,50 @@ export default function AdminAccountsModal({ isOpen, onClose }: AdminAccountsMod
   const [password, setPassword] = useState("");
   const [currentAdminPassword, setCurrentAdminPassword] = useState("");
 
-  const loadAdmins = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await getAdminAccountsApi();
-      setAdmins(res.data || []);
-    } catch (err: unknown) {
-      setFeedback({
-        type: "error",
-        text: err instanceof Error ? err.message : (isRTL ? "تعذر تحميل حسابات الأدمن." : "Failed to load admins."),
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [isRTL]);
+  const handleClose = useCallback(() => {
+    if (submitting) return;
+    setPassword("");
+    setCurrentAdminPassword("");
+    setFeedback(null);
+    onClose();
+  }, [submitting, onClose]);
 
   useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return;
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      setLoading(true);
       setFeedback(null);
-      void loadAdmins();
-    }
-  }, [isOpen, loadAdmins]);
+    });
+    void getAdminAccountsApi()
+      .then((res) => {
+        if (!cancelled) setAdmins(res.data || []);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setFeedback({
+            type: "error",
+            text: err instanceof Error ? err.message : (isRTL ? "تعذر تحميل حسابات الأدمن." : "Failed to load admins."),
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, isRTL]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") handleClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, handleClose]);
 
   if (!isOpen) return null;
 
@@ -120,7 +143,7 @@ export default function AdminAccountsModal({ isOpen, onClose }: AdminAccountsMod
     <div
       dir={dir}
       className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
         role="dialog"
@@ -145,7 +168,7 @@ export default function AdminAccountsModal({ isOpen, onClose }: AdminAccountsMod
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label={isRTL ? "إغلاق" : "Close"}
             className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
           >
@@ -251,6 +274,7 @@ export default function AdminAccountsModal({ isOpen, onClose }: AdminAccountsMod
                 <Lock className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3" />
                 <input
                   type="password"
+                  autoComplete="new-password"
                   dir="ltr"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -268,6 +292,7 @@ export default function AdminAccountsModal({ isOpen, onClose }: AdminAccountsMod
                 <ShieldCheck className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3" />
                 <input
                   type="password"
+                  autoComplete="current-password"
                   dir="ltr"
                   value={currentAdminPassword}
                   onChange={(e) => setCurrentAdminPassword(e.target.value)}

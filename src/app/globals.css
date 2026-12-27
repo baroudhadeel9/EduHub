@@ -255,3 +255,8 @@ select:focus-visible {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+.dir-ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

@@ -647,6 +647,7 @@ export async function getEventAcceptancePreviewApi(eventId: number): Promise<{
     const res = await fetch(`${API_BASE_URL}/admin/events/${eventId}/acceptance-preview`, {
       method: "GET",
       headers: getAdminHeaders(),
+      cache: "no-store",
     });
     const data = await res.json();
     if (!res.ok) return { success: false };

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import {
@@ -66,26 +66,31 @@ export default function DuesTable({ onOpenMobileMenu }: DuesTableProps = {}) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingProofs, setPendingProofs] = useState<DuesPaymentProofAdminItem[]>([]);
   const [focusedProof, setFocusedProof] = useState<DuesPaymentProofAdminItem | null>(null);
+  const fetchSeqRef = useRef(0);
 
   const fetchDues = async () => {
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
     setActionError(null);
     try {
       const [res, proofsRes] = await Promise.all([
         getAdminDuesApi({
-          query: searchQuery,
           type: typeFilter,
           onlyDebtors: true,
         }),
-        getAdminPaymentProofsApi("pending").catch(() => ({ data: [] as DuesPaymentProofAdminItem[] })),
+        getAdminPaymentProofsApi("pending"),
       ]);
+      if (seq !== fetchSeqRef.current) return;
       setData(res);
       setPendingProofs(Array.isArray(proofsRes?.data) ? proofsRes.data : []);
     } catch (err: unknown) {
+      if (seq !== fetchSeqRef.current) return;
       console.error("Failed to load dues:", err);
       setActionError(err instanceof Error ? err.message : (isRTL ? "تعذر تحميل المستحقات المالية." : "Failed to load dues."));
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 

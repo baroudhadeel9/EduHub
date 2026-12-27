@@ -689,7 +689,9 @@ export default function MembersTable({ onOpenMobileMenu }: MembersTableProps = {
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white text-xs sm:text-sm">
               {filteredAndSortedMembers.map((member) => {
-                const percentage = Math.min(100, Math.round((member.hoursUsed / member.hoursLimit) * 100));
+                const percentage = member.hoursLimit > 0
+                  ? Math.min(100, Math.round((member.hoursUsed / member.hoursLimit) * 100))
+                  : 0;
 
                 return (
                   <tr

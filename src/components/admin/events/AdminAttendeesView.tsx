@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import {
   EventItem,
@@ -92,11 +92,13 @@ export default function AdminAttendeesView({
   const [acceptModalAttendee, setAcceptModalAttendee] = useState<(EventAttendee & { event_title?: string }) | null>(null);
   const [bulkNotifyOpen, setBulkNotifyOpen] = useState(false);
   const [bulkNotifyLoading, setBulkNotifyLoading] = useState(false);
+  const fetchSeqRef = useRef(0);
 
   // Selected event object if filtered by single event
   const selectedEvent = typeof selectedEventId === "number" ? events.find((e) => e.id === selectedEventId) : null;
 
   const loadData = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
     try {
       const res = await getAllAdminRegistrationsApi({
@@ -105,6 +107,7 @@ export default function AdminAttendeesView({
         search: searchQuery,
       });
 
+      if (seq !== fetchSeqRef.current) return;
       if (res.success) {
         setAttendees(res.data || []);
         if (res.counts) {
@@ -117,13 +120,25 @@ export default function AdminAttendeesView({
             absent: res.counts.absent ?? 0,
           });
         }
+      } else {
+        setFeedback({
+          type: "error",
+          text: res.message || (isRTL ? "تعذر تحميل قائمة المسجلين." : "Failed to load attendees."),
+        });
       }
     } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
       console.error("Failed to load attendees:", err);
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : (isRTL ? "تعذر تحميل قائمة المسجلين." : "Failed to load attendees."),
+      });
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
-  }, [selectedEventId, statusFilter, searchQuery]);
+  }, [selectedEventId, statusFilter, searchQuery, isRTL]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -1081,7 +1096,15 @@ export default function AdminAttendeesView({
                 </div>
                 <div>
                   <span className="text-[11px] text-slate-500 block">{isRTL ? "العمر والجنس" : "Age/Gender"}</span>
-                  <span className="font-bold text-slate-900">{viewingAttendee.age} سنة | {viewingAttendee.gender === "male" ? "ذكر" : viewingAttendee.gender === "female" ? "أنثى" : viewingAttendee.gender}</span>
+                  <span className="font-bold text-slate-900">
+                    {viewingAttendee.age ? `${viewingAttendee.age} ${isRTL ? "سنة" : "yrs"}` : "-"}
+                    {" | "}
+                    {viewingAttendee.gender === "male"
+                      ? (isRTL ? "ذكر" : "Male")
+                      : viewingAttendee.gender === "female"
+                        ? (isRTL ? "أنثى" : "Female")
+                        : (viewingAttendee.gender || "-")}
+                  </span>
                 </div>
                 <div>
                   <span className="text-[11px] text-slate-500 block">{isRTL ? "الجامعة أو الكلية" : "University"}</span>

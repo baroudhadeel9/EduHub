@@ -74,13 +74,16 @@ export default function EventsSection() {
   // Helper to resolve localized event fields based on current language
   const getLocalizedEvent = useCallback(
     (event: EventItem) => {
+      // Only accelerate known unchanged image versions via Vercel Edge CDN; any new admin upload immediately wins
+      const rawUrl = event.image_url || event.image || "";
+      const fastCdnImage =
+        rawUrl === "/api/events/8/image?v=1798311080_685"
+          ? "/images/workshop-career-completed.jpg"
+          : rawUrl === "/api/events/7/image?v=1798047751"
+            ? "/images/workshop-ai-completed.jpg"
+            : null;
+
       if (locale === "ar") {
-        const fastCdnImage =
-          event.title?.includes("من مقاعد الدراسة") || event.title?.includes("سوق العمل")
-            ? "/images/workshop-career-completed.jpg"
-            : event.title?.includes("الذكاء الاصطناعي")
-              ? "/images/workshop-ai-completed.jpg"
-              : null;
         return {
           title: event.title,
           desc: event.desc || event.description,
@@ -114,25 +117,21 @@ export default function EventsSection() {
           item.id === "event-dentistry" &&
           (event.id === 1 ||
             event.title?.includes("طب أسنان") ||
-            event.title?.includes("الكافيتي") ||
-            event.title?.toLowerCase().includes("dentistry") ||
-            event.title?.toLowerCase().includes("amalgam"))
+            event.title?.includes("الكافيتي"))
         ) {
           return true;
         }
         if (
           item.id === "event-chess" &&
           (event.id === 2 ||
-            event.title?.includes("الشطرنج") ||
-            event.title?.toLowerCase().includes("chess"))
+            event.title?.includes("الشطرنج"))
         ) {
           return true;
         }
         if (
           item.id === "event-ai" &&
-          (event.title?.includes("الذكاء الاصطناعي") ||
-            event.title?.toLowerCase().includes("ai workshop") ||
-            event.title?.toLowerCase().includes("artificial intelligence"))
+          event.id === 7 &&
+          event.status === "completed"
         ) {
           return true;
         }
@@ -149,28 +148,18 @@ export default function EventsSection() {
           dateBadge: matched.dateBadge || formatEnglishDate(event.event_date || event.dateBadge),
           tag: matched.tag || event.tag,
           location: anyEv.location_en || event.location || "EduHub Space",
+          imageOverride: fastCdnImage,
         };
       }
 
-      if (event.title?.includes("من مقاعد الدراسة") || event.title?.includes("سوق العمل")) {
+      if (event.id === 8 && event.status === "completed") {
         return {
           title: "From Classroom to Career: AI for Study & Job Readiness",
           desc: "EduHub Gaza concluded the hands-on workshop \"From Classroom to Career\", equipping students and graduates with core Prompt Engineering, AI exam strategies, ATS-friendly CV writing, and portfolio building.",
           dateBadge: formatEnglishDate(event.event_date || event.dateBadge) || "December 26, 2026",
           tag: event.tag || "EduHub",
           location: "EduHub Space",
-          imageOverride: "/images/workshop-career-completed.jpg",
-        };
-      }
-
-      if (event.title?.includes("الذكاء الاصطناعي")) {
-        return {
-          title: "AI Workshop for Study & Work: From Everyday Use to Mastery",
-          desc: "EduHub Gaza concluded a hands-on workshop on leveraging AI tools for study and work, guiding students and graduates through Prompt Engineering, NotebookLM workflows, and practical AI productivity.",
-          dateBadge: formatEnglishDate(event.event_date || event.dateBadge) || "December 23, 2026",
-          tag: event.tag || "EduHub",
-          location: "EduHub Space",
-          imageOverride: "/images/workshop-ai-completed.jpg",
+          imageOverride: fastCdnImage,
         };
       }
 
@@ -182,6 +171,7 @@ export default function EventsSection() {
         dateBadge: enDate || event.dateBadge,
         tag: anyEv.tag_en || event.tag,
         location: anyEv.location_en || event.location || "EduHub Space",
+        imageOverride: fastCdnImage,
       };
     },
     [locale, t.eventsSection.items, formatEnglishDate]
@@ -195,54 +185,28 @@ export default function EventsSection() {
   const isOneCard = events.length === 1;
   const isTwoCards = events.length === 2;
 
-  // Touch / mouse swipe gesture tracking
-  const touchStartXRef = useRef<number | null>(null);
-  const touchStartYRef = useRef<number | null>(null);
+  // Mouse drag gesture tracking
   const isPointerDownRef = useRef(false);
   const mouseStartXRef = useRef(0);
   const mouseScrollLeftRef = useRef(0);
 
   // Fetch live public events (with 60s window-focus cooldown)
-  const fetchLiveEvents = useCallback(
-    (force: boolean = false) => {
-      const now = Date.now();
-      if (!force && lastFetchAtRef.current > 0 && now - lastFetchAtRef.current < 60_000) {
-        return;
-      }
-      lastFetchAtRef.current = now;
-      getPublicEventsApi()
+  const fetchLiveEvents = useCallback((force: boolean = false) => {
+    const now = Date.now();
+    if (!force && lastFetchAtRef.current > 0 && now - lastFetchAtRef.current < 60_000) {
+      return;
+    }
+    lastFetchAtRef.current = now;
+    getPublicEventsApi()
       .then((res) => {
-        if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-          // Ensure the official opening event is never removed by live API sync
-          const hasOpening = res.data.some(
-            (ev) =>
-              String(ev.id) === "event-opening" ||
-              ev.title?.includes("الافتتاح") ||
-              ev.title?.toLowerCase().includes("opening")
-          );
-
-          if (!hasOpening) {
-            const localList = (t.eventsSection.items || []) as unknown as EventItem[];
-            const openingCard = localList.find(
-              (it) =>
-                String(it.id) === "event-opening" ||
-                it.title?.includes("الافتتاح") ||
-                it.title?.toLowerCase().includes("opening")
-            );
-
-            if (openingCard) {
-              setEvents([openingCard, ...res.data]);
-              return;
-            }
-          }
-
+        if (res.success && Array.isArray(res.data)) {
           setEvents(res.data);
         }
       })
       .catch((err) => {
         console.warn("Failed to load live events, falling back to local items:", err);
       });
-  }, [t.eventsSection.items]);
+  }, []);
 
   // Fetch on mount + auto-sync on window focus (60s cooldown) or admin update events
   useEffect(() => {
@@ -539,10 +503,10 @@ export default function EventsSection() {
                         : isTwoCards
                           ? "w-[92vw] max-w-[420px] sm:w-[380px] md:w-[480px] lg:w-[560px] xl:w-[600px] 2xl:w-[620px]"
                           : "w-[85vw] max-w-[340px] sm:w-[360px] md:w-[370px] lg:w-[380px]"
-                      } shrink-0 snap-center sm:snap-start bg-white rounded-2xl sm:rounded-3xl border transition-all duration-300 overflow-hidden flex flex-col justify-between group select-none active:scale-[0.99] ${!isRegistrationClosed
+                      } shrink-0 snap-center sm:snap-start bg-white rounded-2xl sm:rounded-3xl border transition-all duration-300 overflow-hidden flex flex-col justify-between group select-none ${!isRegistrationClosed
                           ? "border-emerald-300 ring-2 ring-emerald-500/15 shadow-lg shadow-emerald-950/10 hover:shadow-xl hover:shadow-emerald-900/15 hover:-translate-y-1.5"
                           : "border-slate-200/90 shadow-2xs hover:shadow-xl hover:shadow-emerald-950/10 hover:border-emerald-300 hover:-translate-y-1.5"
-                      } ${isCompleted ? "cursor-default" : "cursor-pointer"}`}
+                      }`}
                   >
                     <div>
                       {/* Event Image Container with Zoom & Sheen (Sleek widescreen aspect ratio) */}
@@ -553,8 +517,8 @@ export default function EventsSection() {
                           alt={`${loc.title} workshop at EduHub`}
                           fill
                           draggable={false}
-                          quality={95}
-                          priority={idx < 3}
+                          quality={85}
+                          loading={idx < 2 ? "eager" : "lazy"}
                           unoptimized={Boolean(cardImage.startsWith("/api/") || cardImage.startsWith("http"))}
                           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 600px"
                           className="object-cover object-center group-hover:scale-105 transition-transform duration-700 ease-out select-none pointer-events-none"
@@ -571,7 +535,7 @@ export default function EventsSection() {
 
                         {/* Top End: Status Badge (Hidden when completed as requested; shown only when open or deadline closed) */}
                         {!isCompleted && (
-                          <div className="absolute top-2.5 end-2.5 sm:top-3.5 end-3.5 z-10 flex items-center gap-1.5 pointer-events-none">
+                          <div className="absolute top-2.5 end-2.5 sm:top-3.5 sm:end-3.5 z-10 flex items-center gap-1.5 pointer-events-none">
                             {isRegistrationClosed ? (
                               <span className={`inline-flex items-center gap-1 ${isTwoCards ? "px-3 sm:px-3.5 py-1 sm:py-1.5 text-xs sm:text-[13px]" : "px-2.5 py-1 text-[11px] sm:text-xs"} font-bold bg-amber-600/95 text-white shadow-xs backdrop-blur-md border border-amber-400/40 rounded-full`}>
                                 <Clock className="w-3.5 h-3.5 text-white" />
