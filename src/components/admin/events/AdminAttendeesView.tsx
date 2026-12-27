@@ -94,6 +94,20 @@ export default function AdminAttendeesView({
   const [bulkNotifyLoading, setBulkNotifyLoading] = useState(false);
   const fetchSeqRef = useRef(0);
 
+  useEffect(() => {
+    if (!viewingAttendee && !bulkNotifyOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (bulkNotifyOpen && !bulkNotifyLoading) {
+        setBulkNotifyOpen(false);
+      } else if (viewingAttendee) {
+        setViewingAttendee(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [viewingAttendee, bulkNotifyOpen, bulkNotifyLoading]);
+
   // Selected event object if filtered by single event
   const selectedEvent = typeof selectedEventId === "number" ? events.find((e) => e.id === selectedEventId) : null;
 
@@ -682,7 +696,13 @@ export default function AdminAttendeesView({
                         {attendee.gender && (
                           <span className="text-slate-400 mx-1">|</span>
                         )}
-                        <span>{attendee.gender === "male" ? "ذكر" : attendee.gender === "female" ? "أنثى" : attendee.gender}</span>
+                        <span>
+                          {attendee.gender === "male"
+                            ? (isRTL ? "ذكر" : "Male")
+                            : attendee.gender === "female"
+                              ? (isRTL ? "أنثى" : "Female")
+                              : attendee.gender}
+                        </span>
                       </td>
 
                       {/* Motivation / Custom Answers */}
@@ -918,7 +938,7 @@ export default function AdminAttendeesView({
                         {attendee.university || "-"}
                       </span>
                       <span className="text-[11px] text-slate-500 block truncate">
-                        {attendee.specialty || "-"} {attendee.age ? `• ${attendee.age} سنة` : ""}
+                        {attendee.specialty || "-"} {attendee.age ? `• ${attendee.age} ${isRTL ? "سنة" : "y/o"}` : ""}
                       </span>
                     </div>
                     <button
@@ -1061,8 +1081,16 @@ export default function AdminAttendeesView({
 
       {/* Modal: Full Applicant Answers Viewer */}
       {viewingAttendee && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs"
+          onClick={() => setViewingAttendee(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="p-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Users className="w-5 h-5 text-emerald-600" />

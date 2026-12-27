@@ -100,15 +100,7 @@ export interface EventStats {
   total_beneficiaries: number;
 }
 
-const API_BASE_URL = "/api/proxy";
-
-function getAdminHeaders(extraHeaders: Record<string, string> = {}): Record<string, string> {
-  return {
-    Accept: "application/json",
-    "X-Auth-Scope": "admin",
-    ...extraHeaders,
-  };
-}
+import { API_BASE_URL, extractErrorMessage, getAdminHeaders, safeJsonParse } from "./apiClient";
 
 /**
  * Fetch public events for landing page
@@ -126,7 +118,8 @@ export async function getPublicEventsApi(): Promise<{ success: boolean; data: Ev
       return { success: false, data: [] };
     }
 
-    return await res.json();
+    const parsed = await safeJsonParse<{ success: boolean; data: EventItem[] }>(res);
+    return parsed ?? { success: false, data: [] };
   } catch (error) {
     console.warn("[getPublicEventsApi] Backend unreachable or sleeping, returning empty list:", error);
     return { success: false, data: [] };
@@ -159,11 +152,18 @@ export async function getAdminEventsApi(params?: {
     });
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || `HTTP ${res.status}`);
+      const err = await safeJsonParse(res);
+      throw new Error(extractErrorMessage(err, res, `HTTP ${res.status}`));
     }
 
-    return await res.json();
+    const parsed = await safeJsonParse<{
+      success: boolean;
+      stats?: EventStats;
+      counts?: Record<string, number>;
+      data: EventItem[];
+      message?: string;
+    }>(res);
+    return parsed ?? { success: false, data: [], message: "استجابة غير صالحة من الخادم" };
   } catch (error: unknown) {
     console.error("Error fetching admin events:", error);
     return {
@@ -192,9 +192,9 @@ export async function createAdminEventApi(
       body: isFormData ? payload : JSON.stringify(payload),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || "تعذر حفظ الورشة");
+    const data = await safeJsonParse<{ success: boolean; data?: EventItem; message?: string }>(res);
+    if (!res.ok || !data) {
+      throw new Error(extractErrorMessage(data, res, "تعذر حفظ الورشة"));
     }
 
     return data;
@@ -227,9 +227,9 @@ export async function updateAdminEventApi(
       body: isFormData ? payload : JSON.stringify(payload),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || "تعذر تحديث بيانات الورشة");
+    const data = await safeJsonParse<{ success: boolean; data?: EventItem; message?: string }>(res);
+    if (!res.ok || !data) {
+      throw new Error(extractErrorMessage(data, res, "تعذر تحديث بيانات الورشة"));
     }
 
     return data;
@@ -254,9 +254,9 @@ export async function deleteAdminEventApi(
       headers: getAdminHeaders(),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || "تعذر حذف الورشة");
+    const data = await safeJsonParse<{ success: boolean; message?: string }>(res);
+    if (!res.ok || !data) {
+      throw new Error(extractErrorMessage(data, res, "تعذر حذف الورشة"));
     }
 
     return data;
@@ -281,9 +281,9 @@ export async function archiveAdminEventApi(
       headers: getAdminHeaders(),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || "تعذر أرشفة الورشة");
+    const data = await safeJsonParse<{ success: boolean; data?: EventItem; message?: string }>(res);
+    if (!res.ok || !data) {
+      throw new Error(extractErrorMessage(data, res, "تعذر أرشفة الورشة"));
     }
 
     return data;
@@ -308,9 +308,9 @@ export async function unarchiveAdminEventApi(
       headers: getAdminHeaders(),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || "تعذر إلغاء أرشفة الورشة");
+    const data = await safeJsonParse<{ success: boolean; data?: EventItem; message?: string }>(res);
+    if (!res.ok || !data) {
+      throw new Error(extractErrorMessage(data, res, "تعذر إلغاء أرشفة الورشة"));
     }
 
     return data;
@@ -347,7 +347,8 @@ export async function getPublicAnnouncementApi(): Promise<{
       return { success: false, data: null };
     }
 
-    return await res.json();
+    const parsed = await safeJsonParse<{ success: boolean; data: AnnouncementConfig | null }>(res);
+    return parsed ?? { success: false, data: null };
   } catch (error) {
     console.error("Error fetching public announcement:", error);
     return { success: false, data: null };
@@ -372,11 +373,18 @@ export async function getAdminAnnouncementApi(): Promise<{
       cache: "no-store",
     });
 
-    const data = await res.json();
-    if (!res.ok) {
+    const data = await safeJsonParse<{
+      success: boolean;
+      data?: {
+        config: AnnouncementConfig;
+        events: EventItem[];
+      };
+      message?: string;
+    }>(res);
+    if (!res.ok || !data) {
       return {
         success: false,
-        message: data.message || `HTTP ${res.status}`,
+        message: extractErrorMessage(data, res, `HTTP ${res.status}`),
       };
     }
 
@@ -406,9 +414,13 @@ export async function updateAdminAnnouncementApi(
       body: JSON.stringify(payload),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || "تعذر حفظ إعدادات الشريط الإعلاني");
+    const data = await safeJsonParse<{
+      success: boolean;
+      data?: AnnouncementConfig;
+      message?: string;
+    }>(res);
+    if (!res.ok || !data) {
+      throw new Error(extractErrorMessage(data, res, "تعذر حفظ إعدادات الشريط الإعلاني"));
     }
 
     return data;
@@ -463,9 +475,19 @@ export async function registerForEventApi(
       }),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || "تعذر إتمام التسجيل في الورشة");
+    const data = await safeJsonParse<{
+      success: boolean;
+      already_registered?: boolean;
+      message?: string;
+      data?: {
+        id: number;
+        event_id?: number;
+        event_title: string;
+        status: string;
+      };
+    }>(res);
+    if (!res.ok || !data) {
+      throw new Error(extractErrorMessage(data, res, "تعذر إتمام التسجيل في الورشة"));
     }
 
     return data;
@@ -513,9 +535,21 @@ export async function getAllAdminRegistrationsApi(params?: {
       cache: "no-store",
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || `HTTP ${res.status}`);
+    const data = await safeJsonParse<{
+      success: boolean;
+      data?: (EventAttendee & { event_title?: string })[];
+      counts?: {
+        total: number;
+        pending: number;
+        accepted: number;
+        rejected: number;
+        attended?: number;
+        absent?: number;
+      };
+      message?: string;
+    }>(res);
+    if (!res.ok || !data) {
+      throw new Error(extractErrorMessage(data, res, `HTTP ${res.status}`));
     }
 
     return data;
@@ -562,9 +596,21 @@ export async function getAdminEventRegistrationsApi(
       cache: "no-store",
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || `HTTP ${res.status}`);
+    const data = await safeJsonParse<{
+      success: boolean;
+      event?: EventItem;
+      stats?: {
+        total: number;
+        pending: number;
+        accepted: number;
+        rejected: number;
+        capacity: number;
+      };
+      data?: EventAttendee[];
+      message?: string;
+    }>(res);
+    if (!res.ok || !data) {
+      throw new Error(extractErrorMessage(data, res, `HTTP ${res.status}`));
     }
 
     return data;
@@ -611,9 +657,15 @@ export async function updateAttendeeStatusApi(
       body: JSON.stringify(payload),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || "تعذر تحديث حالة المشترك");
+    const data = await safeJsonParse<{
+      success: boolean;
+      message?: string;
+      email_sent?: boolean;
+      sms_sent?: boolean;
+      data?: EventAttendee;
+    }>(res);
+    if (!res.ok || !data) {
+      throw new Error(extractErrorMessage(data, res, "تعذر تحديث حالة المشترك"));
     }
 
     return data;
@@ -649,8 +701,11 @@ export async function getEventAcceptancePreviewApi(eventId: number): Promise<{
       headers: getAdminHeaders(),
       cache: "no-store",
     });
-    const data = await res.json();
-    if (!res.ok) return { success: false };
+    const data = await safeJsonParse<{
+      success: boolean;
+      data?: EventAcceptancePreview;
+    }>(res);
+    if (!res.ok || !data) return { success: false };
     return data;
   } catch {
     return { success: false };
@@ -675,9 +730,13 @@ export async function notifyAttendeeApi(
       body: JSON.stringify({ channel }),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || "تعذر إرسال الإشعار");
+    const data = await safeJsonParse<{
+      success: boolean;
+      message?: string;
+      whatsapp_link?: string;
+    }>(res);
+    if (!res.ok || !data) {
+      throw new Error(extractErrorMessage(data, res, "تعذر إرسال الإشعار"));
     }
 
     return data;
@@ -715,9 +774,13 @@ export async function bulkAcceptAttendeesApi(
       }),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || "تعذر قبول المشتركين المحددين");
+    const data = await safeJsonParse<{
+      success: boolean;
+      message?: string;
+      accepted_count?: number;
+    }>(res);
+    if (!res.ok || !data) {
+      throw new Error(extractErrorMessage(data, res, "تعذر قبول المشتركين المحددين"));
     }
 
     return data;
@@ -753,9 +816,15 @@ export async function notifyAcceptedAttendeesApi(payload: {
       }),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || "تعذر إرسال الإشعارات للمقبولين");
+    const data = await safeJsonParse<{
+      success: boolean;
+      message?: string;
+      sent_count?: number;
+      failed_count?: number;
+      remaining_count?: number;
+    }>(res);
+    if (!res.ok || !data) {
+      throw new Error(extractErrorMessage(data, res, "تعذر إرسال الإشعارات للمقبولين"));
     }
 
     return data;
@@ -783,9 +852,12 @@ export async function deleteAttendeeApi(
       headers: getAdminHeaders(),
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || "تعذر حذف تسجيل المشترك");
+    const data = await safeJsonParse<{
+      success: boolean;
+      message?: string;
+    }>(res);
+    if (!res.ok || !data) {
+      throw new Error(extractErrorMessage(data, res, "تعذر حذف تسجيل المشترك"));
     }
 
     return data;

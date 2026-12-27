@@ -1,4 +1,4 @@
-import { API_BASE_URL, getAdminHeaders } from "./apiClient";
+import { API_BASE_URL, extractErrorMessage, getAdminHeaders, safeJsonParse } from "./apiClient";
 
 export interface DuesPaymentProofAdminItem {
   id: number;
@@ -92,13 +92,17 @@ export async function getAdminDuesApi(params?: {
   });
 
   if (response.ok) {
-    return await response.json();
+    const parsed = await safeJsonParse<GetAdminDuesResponse>(response);
+    if (!parsed) {
+      throw new Error("استجابة الخادم غير صالحة عند تحميل المستحقات المالية.");
+    }
+    return parsed;
   }
 
   // Only fall back to /admin/members when /admin/dues is missing (404); surface 401/403/5xx clearly
   if (response.status !== 404) {
-    const errJson = await response.json().catch(() => null);
-    throw new Error(errJson?.message || `تعذر تحميل المستحقات المالية (HTTP ${response.status}).`);
+    const errJson = await safeJsonParse(response);
+    throw new Error(extractErrorMessage(errJson, response, `تعذر تحميل المستحقات المالية (HTTP ${response.status}).`));
   }
 
   // Legacy fallback from admin members list if backend dues endpoint isn't deployed (404)
@@ -108,10 +112,10 @@ export async function getAdminDuesApi(params?: {
     cache: "no-store",
   });
   if (!membersRes.ok) {
-    const errJson = await membersRes.json().catch(() => null);
-    throw new Error(errJson?.message || `تعذر تحميل المستحقات المالية (HTTP ${membersRes.status}).`);
+    const errJson = await safeJsonParse(membersRes);
+    throw new Error(extractErrorMessage(errJson, membersRes, `تعذر تحميل المستحقات المالية (HTTP ${membersRes.status}).`));
   }
-  const membersJson = await membersRes.json().catch(() => ({ data: [] }));
+  const membersJson = await safeJsonParse<{ data?: unknown[] }>(membersRes);
   const members = Array.isArray(membersJson?.data) ? membersJson.data : [];
   const debtors = (members as Array<Record<string, unknown>>)
     .map((m) => {
@@ -158,7 +162,7 @@ export async function getAdminDuesApi(params?: {
 export async function settleMemberDuesApi(
   id: number | string,
   data?: { amount?: number; payment_method?: string; notes?: string }
-) {
+): Promise<{ success?: boolean; message?: string; data?: unknown }> {
   try {
     const response = await fetch(`${API_BASE_URL}/admin/dues/${id}/settle`, {
       method: "POST",
@@ -168,11 +172,14 @@ export async function settleMemberDuesApi(
       body: JSON.stringify(data || {}),
     });
 
+    const resJson = await safeJsonParse<{ success?: boolean; message?: string; data?: unknown }>(response);
     if (response.ok) {
-      return await response.json();
+      if (!resJson) {
+        throw new Error("استجابة الخادم غير صالحة بعد تسوية المستحقات.");
+      }
+      return resJson;
     }
-    const err = await response.json().catch(() => ({}));
-    throw new Error(err.message || "فشل تسوية المستحقات.");
+    throw new Error(extractErrorMessage(resJson, response, "فشل تسوية المستحقات."));
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "فشل تسوية المستحقات.";
     throw new Error(msg);
@@ -214,9 +221,22 @@ export async function createMemberDueApi(data: {
       body: JSON.stringify(data),
     });
 
-    const resJson = await response.json().catch(() => ({}));
-    if (!response.ok || resJson.success === false) {
-      throw new Error(resJson.message || "فشل تسجيل المستحق المالي.");
+    const resJson = await safeJsonParse<{
+      success: boolean;
+      message: string;
+      data: {
+        id: number;
+        name: string;
+        email: string;
+        phone: string | null;
+        member_type: string;
+        due_amount: number;
+        extra_hours: number;
+        is_external?: boolean;
+      };
+    }>(response);
+    if (!response.ok || !resJson || resJson.success === false) {
+      throw new Error(extractErrorMessage(resJson, response, "فشل تسجيل المستحق المالي."));
     }
 
     return resJson;
@@ -256,9 +276,19 @@ export async function adjustMemberDueApi(
       body: JSON.stringify(payload),
     });
 
-    const resJson = await response.json().catch(() => ({}));
-    if (!response.ok || resJson.success === false) {
-      throw new Error(resJson.message || "فشل تعديل المستحق المالي.");
+    const resJson = await safeJsonParse<{
+      success: boolean;
+      message: string;
+      data: {
+        member_id: number | string;
+        name: string;
+        action: "increase" | "decrease";
+        adjusted_amount: number;
+        new_due_amount: number;
+      };
+    }>(response);
+    if (!response.ok || !resJson || resJson.success === false) {
+      throw new Error(extractErrorMessage(resJson, response, "فشل تعديل المستحق المالي."));
     }
 
     return resJson;
@@ -304,7 +334,8 @@ export async function getDuesHistoryApi(
     });
 
     if (response.ok) {
-      return await response.json();
+      const parsed = await safeJsonParse<GetDuesHistoryResponse>(response);
+      if (parsed) return parsed;
     }
   } catch {
     // fallback
@@ -326,9 +357,14 @@ export async function getAdminPaymentProofsApi(
     headers: getAdminHeaders(),
     cache: "no-store",
   });
-  const resJson = await response.json().catch(() => null);
+  const resJson = await safeJsonParse<{
+    success: boolean;
+    data: DuesPaymentProofAdminItem[];
+    count: number;
+    pending_count: number;
+  }>(response);
   if (!response.ok || !resJson) {
-    throw new Error(resJson?.message || "تعذر تحميل إشعارات الدفع.");
+    throw new Error(extractErrorMessage(resJson, response, "تعذر تحميل إشعارات الدفع."));
   }
   return resJson;
 }
@@ -361,9 +397,20 @@ export async function approvePaymentProofApi(
     }),
     body: JSON.stringify(payload),
   });
-  const resJson = await response.json().catch(() => null);
+  const resJson = await safeJsonParse<{
+    success: boolean;
+    message: string;
+    data?: {
+      proof: DuesPaymentProofAdminItem;
+      settlement_id: number | null;
+      settled_amount: number;
+      remaining_due: number;
+      is_partial?: boolean;
+      is_dues_locked: boolean;
+    };
+  }>(response);
   if (!response.ok || !resJson?.success) {
-    throw new Error(resJson?.message || "تعذر اعتماد إشعار الدفع.");
+    throw new Error(extractErrorMessage(resJson, response, "تعذر اعتماد إشعار الدفع."));
   }
   return resJson;
 }
@@ -383,9 +430,13 @@ export async function rejectPaymentProofApi(
     }),
     body: JSON.stringify(adminNote ? { admin_note: adminNote } : {}),
   });
-  const resJson = await response.json().catch(() => null);
+  const resJson = await safeJsonParse<{
+    success: boolean;
+    message: string;
+    data?: DuesPaymentProofAdminItem;
+  }>(response);
   if (!response.ok || !resJson?.success) {
-    throw new Error(resJson?.message || "تعذر رفض إشعار الدفع.");
+    throw new Error(extractErrorMessage(resJson, response, "تعذر رفض إشعار الدفع."));
   }
   return resJson;
 }
@@ -411,37 +462,19 @@ export async function toggleMemberDuesUnlockApi(
     }),
     body: JSON.stringify({ unlock }),
   });
-  const resJson = await response.json().catch(() => null);
+  const resJson = await safeJsonParse<{
+    success: boolean;
+    message: string;
+    data?: {
+      member_id: number;
+      due_amount: number;
+      is_dues_locked: boolean;
+      is_dues_override: boolean;
+      weekly_remaining_hours: number;
+    };
+  }>(response);
   if (!response.ok || !resJson?.success) {
-    throw new Error(resJson?.message || "تعذر تحديث حالة فتح الأسبوع للعضو.");
-  }
-  return resJson;
-}
-
-export async function toggleMemberBookingBlockApi(
-  memberId: number | string,
-  blocked: boolean,
-  reason?: string
-): Promise<{
-  success: boolean;
-  message: string;
-  data?: {
-    member_id: number;
-    booking_blocked: boolean;
-    booking_block_reason: string | null;
-    booking_blocked_at: string | null;
-  };
-}> {
-  const response = await fetch(`${API_BASE_URL}/admin/members/${memberId}/booking-block`, {
-    method: "POST",
-    headers: getAdminHeaders({
-      "Content-Type": "application/json",
-    }),
-    body: JSON.stringify({ blocked, reason: reason?.trim() || undefined }),
-  });
-  const resJson = await response.json().catch(() => null);
-  if (!response.ok || !resJson?.success) {
-    throw new Error(resJson?.message || "تعذر تحديث حالة منع الحجز للعضو.");
+    throw new Error(extractErrorMessage(resJson, response, "تعذر تحديث حالة فتح الأسبوع للعضو."));
   }
   return resJson;
 }
