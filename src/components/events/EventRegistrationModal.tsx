@@ -353,12 +353,13 @@ export default function EventRegistrationModal({
     // Verify required custom questions if any
     if (event.custom_questions && event.custom_questions.length > 0) {
       for (const q of event.custom_questions) {
+        const qLabel = locale === "en" && q.label_en?.trim() ? q.label_en : q.label;
         if (q.required && !customAnswers[q.id]?.trim()) {
           dispatch({
             type: "SET_ERROR",
             errorMsg: isRTL
-              ? `يرجى الإجابة على السؤال: "${q.label}"`
-              : `Please answer: "${q.label}"`,
+              ? `يرجى الإجابة على السؤال: "${qLabel}"`
+              : `Please answer: "${qLabel}"`,
           });
           return;
         }
@@ -755,10 +756,12 @@ export default function EventRegistrationModal({
                     <span>{isRTL ? "أسئلة إضافية خاصة بالورشة" : "Workshop Specific Questions"}</span>
                   </div>
 
-                  {event.custom_questions.map((q) => (
+                  {event.custom_questions.map((q) => {
+                    const qLabel = locale === "en" && q.label_en?.trim() ? q.label_en : q.label;
+                    return (
                     <div key={q.id}>
                       <label className="block text-xs font-bold text-slate-800 mb-1">
-                        {q.label} {q.required && <span className="text-rose-500">*</span>}
+                        {qLabel} {q.required && <span className="text-rose-500">*</span>}
                       </label>
 
                       {q.type === "textarea" ? (
@@ -793,7 +796,8 @@ export default function EventRegistrationModal({
                         />
                       )}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 

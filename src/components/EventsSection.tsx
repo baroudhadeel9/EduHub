@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useLanguage } from "@/context/LanguageContext";
 import { getPublicEventsApi, EventItem } from "@/services/events";
+import { getLocalizedEventFields } from "@/utils/eventLocalization";
 import { sanitizeExternalUrl } from "@/utils/url";
 
 const EventRegistrationModal = dynamic(
@@ -39,38 +40,6 @@ export default function EventsSection() {
   const [expandedEventIds, setExpandedEventIds] = useState<Record<string, boolean>>({});
   const hasAnyExpanded = Object.values(expandedEventIds).some(Boolean);
 
-  // Helper to format Arabic/ISO dates into proper English dates
-  const formatEnglishDate = useCallback((raw?: string | null): string => {
-    if (!raw) return "";
-    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-      const [y, m, d] = raw.split("-").map(Number);
-      const months = [
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December"
-      ];
-      if (!Number.isFinite(m) || m < 1 || m > 12 || !Number.isFinite(d) || !Number.isFinite(y)) {
-        return raw;
-      }
-      return `${months[m - 1]} ${d}, ${y}`;
-    }
-    const arMonths: Record<string, string> = {
-      يناير: "January", فبراير: "February", مارس: "March", أبريل: "April",
-      مايو: "May", يونيو: "June", يوليو: "July", أغسطس: "August",
-      سبتمبر: "September", أكتوبر: "October", نوفمبر: "November", ديسمبر: "December"
-    };
-    let formatted = raw;
-    for (const [ar, en] of Object.entries(arMonths)) {
-      if (formatted.includes(ar)) {
-        const match = formatted.match(/(\d+)\s+([^\s]+)\s+(\d{4})/);
-        if (match) {
-          return `${en} ${match[1]}, ${match[3]}`;
-        }
-        formatted = formatted.replace(ar, en);
-      }
-    }
-    return formatted;
-  }, []);
-
   // Helper to resolve localized event fields based on current language
   const getLocalizedEvent = useCallback(
     (event: EventItem) => {
@@ -83,18 +52,24 @@ export default function EventsSection() {
             ? "/images/workshop-ai-completed.jpg"
             : null;
 
+      const localized = getLocalizedEventFields(event, locale);
+
       if (locale === "ar") {
         return {
-          title: event.title,
-          desc: event.desc || event.description,
-          dateBadge: event.dateBadge || event.event_date,
-          tag: event.tag,
-          location: event.location || "مساحة إديوهب",
+          ...localized,
           imageOverride: fastCdnImage,
         };
       }
 
-      // Locale is English ('en')
+      // If database already holds an English title/description, always prefer it directly
+      if (event.title_en?.trim() || event.description_en?.trim() || event.desc_en?.trim()) {
+        return {
+          ...localized,
+          imageOverride: fastCdnImage,
+        };
+      }
+
+      // Legacy fallback matching for older seeded events without DB English columns
       const localItems = (t.eventsSection.items || []) as unknown as Array<{
         id?: string | number;
         title: string;
@@ -138,43 +113,34 @@ export default function EventsSection() {
         return false;
       });
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const anyEv = event as any;
-
       if (matched) {
         return {
+          ...localized,
           title: matched.title,
           desc: matched.desc,
-          dateBadge: matched.dateBadge || formatEnglishDate(event.event_date || event.dateBadge),
-          tag: matched.tag || event.tag,
-          location: anyEv.location_en || event.location || "EduHub Space",
+          dateBadge: matched.dateBadge || localized.dateBadge,
+          tag: matched.tag || localized.tag,
           imageOverride: fastCdnImage,
         };
       }
 
       if (event.id === 8 && event.status === "completed") {
         return {
+          ...localized,
           title: "From Classroom to Career: AI for Study & Job Readiness",
           desc: "EduHub Gaza concluded the hands-on workshop \"From Classroom to Career\", equipping students and graduates with core Prompt Engineering, AI exam strategies, ATS-friendly CV writing, and portfolio building.",
-          dateBadge: formatEnglishDate(event.event_date || event.dateBadge) || "December 26, 2026",
-          tag: event.tag || "EduHub",
+          dateBadge: localized.dateBadge || "December 26, 2026",
           location: "EduHub Space",
           imageOverride: fastCdnImage,
         };
       }
 
-      const enDate = formatEnglishDate(event.event_date || event.dateBadge);
-
       return {
-        title: anyEv.title_en || event.title,
-        desc: anyEv.desc_en || anyEv.description_en || event.desc || event.description,
-        dateBadge: enDate || event.dateBadge,
-        tag: anyEv.tag_en || event.tag,
-        location: anyEv.location_en || event.location || "EduHub Space",
+        ...localized,
         imageOverride: fastCdnImage,
       };
     },
-    [locale, t.eventsSection.items, formatEnglishDate]
+    [locale, t.eventsSection.items]
   );
 
   // Slider state
@@ -601,10 +567,10 @@ export default function EventsSection() {
                                 <span>{event.timeBadge}</span>
                               </span>
                             )}
-                            {event.instructor && (
+                            {loc.instructor && (
                               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 text-[11px] font-bold">
                                 <Sparkles className="w-3 h-3 text-emerald-600 shrink-0" />
-                                <span>{isRTL ? `المدربة: ${event.instructor}` : `By ${event.instructor}`}</span>
+                                <span>{isRTL ? `المدرب/ة: ${loc.instructor}` : `By ${loc.instructor}`}</span>
                               </span>
                             )}
                           </div>
@@ -616,8 +582,8 @@ export default function EventsSection() {
                             <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                             <span>
                               {isRTL
-                                ? `آخر موعد للتسجيل: ${event.registration_deadline_badge}`
-                                : `Deadline: ${event.registration_deadline_badge}`}
+                                ? `آخر موعد للتسجيل: ${loc.registrationDeadlineBadge}`
+                                : `Deadline: ${loc.registrationDeadlineBadge}`}
                             </span>
                           </div>
                         )}
@@ -630,11 +596,11 @@ export default function EventsSection() {
                         <div className="w-full flex flex-wrap items-center justify-between gap-2">
                           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs border border-slate-200/90">
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                            <span>{event.statusBadge || (isRTL ? "تمت الفعالية" : "Completed")}</span>
+                            <span>{loc.statusBadge || (isRTL ? "تمت الفعالية" : "Completed")}</span>
                           </span>
-                          {event.meta && (
+                          {loc.meta && (
                             <span className="text-[11px] font-bold text-slate-500 bg-white px-2 py-1 rounded-lg border border-slate-200/70 shadow-2xs">
-                              {event.meta}
+                              {loc.meta}
                             </span>
                           )}
                         </div>
@@ -667,6 +633,7 @@ export default function EventsSection() {
                                 title: loc.title,
                                 desc: loc.desc,
                                 dateBadge: loc.dateBadge,
+                                registration_deadline_badge: loc.registrationDeadlineBadge,
                               })
                             }
                             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-xs shadow-md shadow-emerald-600/20 hover:shadow-lg transition-all cursor-pointer active:scale-95"

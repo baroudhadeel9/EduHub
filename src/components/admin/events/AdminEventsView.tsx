@@ -22,6 +22,7 @@ import {
   updateAdminAnnouncementApi,
 } from "@/services/events";
 import { getGazaTodayDateString } from "@/utils/dateTime";
+import { buildEventAnnouncementPayload } from "@/utils/eventLocalization";
 import {
   CalendarX,
   Plus,
@@ -112,17 +113,7 @@ export default function AdminEventsView() {
           localStorage.removeItem("eduhub_active_announcement");
         } catch {}
       } else {
-        const payload = {
-          enabled: true,
-          badge: isRTL ? "ورشة عمل قادمة" : "Upcoming Workshop",
-          text: isRTL
-            ? `انطلاق ورشة: ${event.title} — التسجيل متاح مجاناً الآن`
-            : `Workshop: ${event.title} — Free Registration Open`,
-          action_type: event.custom_url ? ("custom_url" as const) : ("event_registration" as const),
-          custom_url: event.custom_url || "",
-          event_id: event.id,
-          button_label: isRTL ? "سجّل الآن مجاناً" : "Register Free",
-        };
+        const payload = buildEventAnnouncementPayload(event);
 
         const res = await updateAdminAnnouncementApi(payload);
         if (res.success) {

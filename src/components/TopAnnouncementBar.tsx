@@ -11,6 +11,7 @@ import {
 } from "@/services/events";
 import { sanitizeExternalUrl } from "@/utils/url";
 import { getGazaTodayDateString } from "@/utils/dateTime";
+import { getLocalizedEventFields } from "@/utils/eventLocalization";
 
 const EventRegistrationModal = dynamic(
   () => import("@/components/events/EventRegistrationModal"),
@@ -120,7 +121,12 @@ export default function TopAnnouncementBar() {
     (isRTL ? "ورشة عمل قادمة" : "Workshop Alert");
 
   const mainText =
-    (locale === "ar" ? config.text_ar : config.text_en) || config.text;
+    locale === "en"
+      ? config.text_en?.trim() ||
+        (config.event?.title_en?.trim()
+          ? `Workshop: ${config.event.title_en.trim()} — Free Registration Open`
+          : config.text)
+      : config.text_ar?.trim() || config.text;
 
   const actionType =
     config.action_type ||
@@ -141,9 +147,10 @@ export default function TopAnnouncementBar() {
       ? "التفاصيل"
       : "Details");
 
-  const activeEvent: EventItem = config.event || {
+  const rawEvent: EventItem = config.event || {
     id: config.event_id || 0,
-    title: config.text || (isRTL ? "ورشة عمل تدريبية" : "Training Workshop"),
+    title: config.text_ar || config.text || "ورشة عمل تدريبية",
+    title_en: config.text_en || undefined,
     type: "تدريب عملي",
     tag: "EduHub",
     event_date: getGazaTodayDateString(),
@@ -151,6 +158,14 @@ export default function TopAnnouncementBar() {
     image_url: "/images/hero-workspace.jpg",
     status: "scheduled",
     allow_registration: true,
+  };
+  const locEvent = getLocalizedEventFields(rawEvent, locale);
+  const activeEvent: EventItem = {
+    ...rawEvent,
+    title: locEvent.title,
+    desc: locEvent.desc,
+    dateBadge: locEvent.dateBadge,
+    registration_deadline_badge: locEvent.registrationDeadlineBadge,
   };
 
   return (

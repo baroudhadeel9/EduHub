@@ -1,6 +1,7 @@
 export interface EventCustomQuestion {
   id: string;
   label: string;
+  label_en?: string;
   type?: "text" | "textarea" | "select";
   required?: boolean;
   options?: string[];
@@ -9,12 +10,18 @@ export interface EventCustomQuestion {
 export interface EventItem {
   id: number;
   title: string;
+  title_en?: string | null;
   type: string;
+  type_en?: string | null;
   tag?: string;
+  tag_en?: string | null;
   meta?: string;
+  meta_en?: string | null;
   instructor?: string;
+  instructor_en?: string | null;
   event_date: string;
   dateBadge?: string;
+  dateBadge_en?: string | null;
   timeBadge?: string;
   start_time?: string;
   end_time?: string;
@@ -25,8 +32,11 @@ export interface EventItem {
   custom_url?: string;
   custom_questions?: EventCustomQuestion[];
   location?: string;
+  location_en?: string | null;
   desc?: string;
+  desc_en?: string | null;
   description?: string;
+  description_en?: string | null;
   image: string;
   image_url: string;
   status: "scheduled" | "completed" | "cancelled" | "archived";
@@ -36,13 +46,17 @@ export interface EventItem {
   publish_end_at?: string | null;
   registration_deadline?: string | null;
   publish_start_badge?: string | null;
+  publish_start_badge_en?: string | null;
   publish_end_badge?: string | null;
+  publish_end_badge_en?: string | null;
   registration_deadline_badge?: string | null;
+  registration_deadline_badge_en?: string | null;
   is_registration_open?: boolean;
   is_future_scheduled?: boolean;
   is_publish_expired?: boolean;
   is_deadline_passed?: boolean;
   statusBadge?: string;
+  statusBadge_en?: string | null;
   is_upcoming?: boolean;
   created_at?: string;
 }

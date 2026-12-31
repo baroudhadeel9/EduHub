@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import { useLanguage } from "@/context/LanguageContext";
 import { EventItem } from "@/services/events";
+import { getLocalizedEventFields, hasEnglishTranslation } from "@/utils/eventLocalization";
 import {
   Calendar,
   Edit2,
@@ -41,8 +42,10 @@ export default function EventCard({
   isAnnouncement = false,
   isRTL,
 }: EventCardProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const cardT = (t.admin as Record<string, any>)?.events?.card;
+  const loc = getLocalizedEventFields(event, locale);
+  const hasEn = hasEnglishTranslation(event);
 
   const isArchived = Boolean(event.is_archived || event.status === "archived");
   const resolveAdminImageUrl = (raw?: string | null) => {
@@ -76,7 +79,7 @@ export default function EventCard({
         >
           <Image
             src={imgSrc}
-            alt={event.title}
+            alt={loc.title}
             fill
             unoptimized={Boolean(imgSrc.startsWith("/api/") || imgSrc.startsWith("http"))}
             onError={() => setImgSrc("/images/hero-workspace.jpg")}
@@ -91,7 +94,7 @@ export default function EventCard({
           <div className="absolute top-3 start-3 sm:top-3.5 sm:start-3.5 z-10 flex flex-col items-start gap-1.5 pointer-events-none">
             <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-white/95 text-slate-800 shadow-sm backdrop-blur-md border border-white/60">
               <Calendar className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>{event.dateBadge || event.event_date}</span>
+              <span>{loc.dateBadge}</span>
             </span>
 
             {event.is_future_scheduled ? (
@@ -141,14 +144,15 @@ export default function EventCard({
         {/* Content Body (Clean Typography, Responsive Mobile Sizing) */}
         <div className="p-4 sm:p-5 lg:p-6">
           <h3 
+            dir="auto"
             onClick={() => onEdit(event)}
             className="text-base sm:text-lg font-black text-slate-950 mb-1.5 sm:mb-2 line-clamp-2 group-hover:text-emerald-700 transition-colors leading-snug cursor-pointer"
             title={isRTL ? "اضغط لفتح وتعديل الورشة" : "Click to open & edit"}
           >
-            {event.title}
+            {loc.title}
           </h3>
-          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal line-clamp-2 sm:line-clamp-3">
-            {event.desc || event.description}
+          <p dir="auto" className="text-xs sm:text-sm text-slate-600 leading-relaxed font-normal line-clamp-2 sm:line-clamp-3">
+            {loc.desc}
           </p>
         </div>
       </div>
@@ -157,9 +161,25 @@ export default function EventCard({
       <div>
         {/* Bottom Meta Bar (Identical to Website) */}
         <div className="px-3.5 sm:px-6 py-2 sm:py-2.5 bg-slate-50/80 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5 text-xs font-semibold text-slate-700">
-          <span className="text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200/80 font-bold text-xs truncate max-w-[140px] sm:max-w-[170px]">
-            {event.tag || "EduHub"}
-          </span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200/80 font-bold text-xs truncate max-w-[140px] sm:max-w-[170px]">
+              {loc.tag}
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-md border text-[10px] font-black shrink-0 ${
+                hasEn
+                  ? "bg-sky-50 text-sky-800 border-sky-200"
+                  : "bg-amber-50 text-amber-800 border-amber-200"
+              }`}
+              title={
+                hasEn
+                  ? (isRTL ? "النسخة الإنجليزية متوفرة" : "English version ready")
+                  : (isRTL ? "أضف النسخة الإنجليزية من زر التعديل" : "Add English copy via Edit")
+              }
+            >
+              {hasEn ? "AR + EN" : (isRTL ? "AR فقط" : "AR only")}
+            </span>
+          </div>
 
           {event.status === "completed" ? (
             <span className="text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-lg border border-sky-200/90 font-bold text-[11px] flex items-center gap-1.5 shadow-2xs">

@@ -9,9 +9,13 @@ import {
   createAdminEventApi,
   updateAdminEventApi,
   updateAdminAnnouncementApi,
-  getAdminAnnouncementApi,
 } from "@/services/events";
 import { getGazaTodayDateString } from "@/utils/dateTime";
+import {
+  EVENT_TYPE_OPTIONS,
+  EVENT_TYPE_TRANSLATIONS,
+  buildEventAnnouncementPayload,
+} from "@/utils/eventLocalization";
 import {
   X,
   Sparkles,
@@ -61,13 +65,21 @@ export default function EventFormModal({
   // Tabs for the modal: 'details' | 'form_questions'
   const [activeTab, setActiveTab] = useState<"details" | "form_questions">("details");
 
-  // Workshop Details State
+  // Workshop Details State (Arabic + English)
   const [title, setTitle] = useState("");
+  const [titleEn, setTitleEn] = useState("");
   const [tag, setTag] = useState("EduHub");
+  const [tagEn, setTagEn] = useState("");
   const [type, setType] = useState("تدريب عملي");
+  const [typeEn, setTypeEn] = useState(EVENT_TYPE_TRANSLATIONS["تدريب عملي"]);
+  const [instructor, setInstructor] = useState("");
+  const [instructorEn, setInstructorEn] = useState("");
   const [eventDate, setEventDate] = useState("");
   const [location, setLocation] = useState("مساحة إديوهب غزة");
+  const [locationEn, setLocationEn] = useState("EduHub Gaza Space");
   const [description, setDescription] = useState("");
+  const [descriptionEn, setDescriptionEn] = useState("");
+  const [previewLang, setPreviewLang] = useState<"ar" | "en">("ar");
   
   // Status: 'scheduled' (قادمة - التسجيل متاح) | 'completed' (مكتملة وموثقة بالصور) | 'archived'
   const [status, setStatus] = useState<"scheduled" | "completed" | "archived">("scheduled");
@@ -140,6 +152,7 @@ export default function EventFormModal({
   // Registration Custom Questions State
   const [customQuestions, setCustomQuestions] = useState<EventCustomQuestion[]>([]);
   const [newQuestionText, setNewQuestionText] = useState("");
+  const [newQuestionTextEn, setNewQuestionTextEn] = useState("");
   const [newQuestionRequired, setNewQuestionRequired] = useState(false);
 
   // Announcement Toggle Option (افتراضياً غير محدد حتى لا يظهر كإعلان إلا بطلب المشرف)
@@ -148,13 +161,22 @@ export default function EventFormModal({
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const defaultTypes = [
-    isRTL ? "تدريب عملي" : "Hands-on Training",
-    isRTL ? "ورشة عمل" : "Workshop",
-    isRTL ? "كورس تدريبي" : "Training Course",
-    isRTL ? "جلسة تقنية" : "Tech Session",
-    isRTL ? "لقاء ريادي" : "Entrepreneurship Meetup",
-  ];
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !saving) onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, saving, onClose]);
+
+  const knownEnglishTypes = new Set(Object.values(EVENT_TYPE_TRANSLATIONS));
+  const handleArabicTypeChange = (nextArType: string) => {
+    setType(nextArType);
+    if (!typeEn.trim() || knownEnglishTypes.has(typeEn.trim())) {
+      setTypeEn(EVENT_TYPE_TRANSLATIONS[nextArType] || "");
+    }
+  };
 
   // Fixed Default Fields shown in the student registration form
   const defaultFields = [
@@ -172,12 +194,20 @@ export default function EventFormModal({
     if (!isOpen) return;
 
     if (eventToEdit) {
+      const editType = eventToEdit.type || "تدريب عملي";
       setTitle(eventToEdit.title || "");
+      setTitleEn(eventToEdit.title_en || "");
       setTag(eventToEdit.tag || "EduHub");
-      setType(eventToEdit.type || "تدريب عملي");
+      setTagEn(eventToEdit.tag_en || "");
+      setType(editType);
+      setTypeEn(eventToEdit.type_en || EVENT_TYPE_TRANSLATIONS[editType] || "");
+      setInstructor(eventToEdit.instructor || "");
+      setInstructorEn(eventToEdit.instructor_en || "");
       setEventDate(eventToEdit.event_date || "");
       setLocation(eventToEdit.location || "مساحة إديوهب غزة");
+      setLocationEn(eventToEdit.location_en || "");
       setDescription(eventToEdit.description || eventToEdit.desc || "");
+      setDescriptionEn(eventToEdit.description_en || eventToEdit.desc_en || "");
       setCustomUrl(eventToEdit.custom_url || "");
       setRegistrationType(Boolean(eventToEdit.custom_url && eventToEdit.custom_url.trim()) ? "external" : "internal");
       
@@ -202,12 +232,19 @@ export default function EventFormModal({
     } else {
       // New workshop: default to upcoming scheduled workshop without announcement banner
       setTitle("");
+      setTitleEn("");
       setTag("EduHub");
+      setTagEn("EduHub");
       setType("تدريب عملي");
+      setTypeEn(EVENT_TYPE_TRANSLATIONS["تدريب عملي"]);
+      setInstructor("");
+      setInstructorEn("");
       const today = getGazaTodayDateString();
       setEventDate(today);
       setLocation("مساحة إديوهب غزة");
+      setLocationEn("EduHub Gaza Space");
       setDescription("");
+      setDescriptionEn("");
       setCustomUrl("");
       setRegistrationType("internal");
       setStatus("scheduled");
@@ -221,22 +258,26 @@ export default function EventFormModal({
       setRegistrationDeadline("");
       setSetAsAnnouncement(false);
     }
+    setPreviewLang(isRTL ? "ar" : "en");
     setNewQuestionText("");
+    setNewQuestionTextEn("");
     setNewQuestionRequired(false);
     setErrorMsg("");
     setActiveTab("details");
-  }, [eventToEdit, isOpen, isAnnouncement]);
+  }, [eventToEdit, isOpen, isAnnouncement, isRTL]);
 
   const handleAddQuestion = () => {
     if (!newQuestionText.trim()) return;
     const newQ: EventCustomQuestion = {
       id: `q_${Date.now()}`,
       label: newQuestionText.trim(),
+      label_en: newQuestionTextEn.trim() || undefined,
       type: "text",
       required: newQuestionRequired,
     };
     setCustomQuestions((prev) => [...prev, newQ]);
     setNewQuestionText("");
+    setNewQuestionTextEn("");
     setNewQuestionRequired(false);
   };
 
@@ -277,11 +318,18 @@ export default function EventFormModal({
     try {
       const formData = new FormData();
       formData.append("title", title.trim());
+      formData.append("title_en", titleEn.trim());
       formData.append("type", type);
+      formData.append("type_en", typeEn.trim());
       formData.append("tag", tag.trim() || "EduHub");
+      formData.append("tag_en", tagEn.trim());
+      formData.append("instructor", instructor.trim());
+      formData.append("instructor_en", instructorEn.trim());
       formData.append("event_date", eventDate);
       formData.append("location", location.trim() || "مساحة إديوهب غزة");
+      formData.append("location_en", locationEn.trim());
       formData.append("description", description.trim());
+      formData.append("description_en", descriptionEn.trim());
       formData.append("status", status);
       formData.append("display_mode", displayMode);
       
@@ -318,17 +366,12 @@ export default function EventFormModal({
       const shouldBeAnnouncement = displayMode === "banner_only" || (status === "scheduled" && setAsAnnouncement);
       if (status === "scheduled" && shouldBeAnnouncement && savedEvent?.id) {
         try {
-          const annPayload = {
-            enabled: true,
-            badge: isRTL ? "ورشة عمل قادمة" : "Upcoming Workshop",
-            text: isRTL
-              ? `انطلاق ورشة: ${title.trim()} — التسجيل متاح مجاناً الآن`
-              : `Workshop: ${title.trim()} — Free Registration Open`,
-            action_type: customUrl.trim() ? ("custom_url" as const) : ("event_registration" as const),
-            custom_url: customUrl.trim() || "",
-            event_id: savedEvent.id,
-            button_label: isRTL ? "سجّل الآن مجاناً" : "Register Free",
-          };
+          const annPayload = buildEventAnnouncementPayload({
+            id: savedEvent.id,
+            title: title.trim(),
+            title_en: titleEn.trim() || null,
+            custom_url: customUrl.trim() || null,
+          });
           const annRes = await updateAdminAnnouncementApi(annPayload);
           if (annRes.success) {
             localStorage.setItem("eduhub_active_announcement", JSON.stringify({ ...annPayload, event: savedEvent }));
@@ -610,27 +653,40 @@ export default function EventFormModal({
                 </div>
               )}
 
-              {/* Title Input */}
-              <div>
-                <label className="block text-xs font-black text-slate-900 mb-1.5">
-                  {isRTL ? "عنوان الورشة *" : "Workshop Title *"}
-                </label>
-                <input
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder={
-                    isRTL
-                      ? "مثال: ورشة العمل الحر والذكاء الاصطناعي (AI & Freelancing)"
-                      : "e.g. AI & Freelancing Workshop"
-                  }
-                  required
-                  className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-bold text-slate-950 placeholder:text-slate-400"
-                />
+              {/* Bilingual Title Inputs */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-black text-slate-900 mb-1.5">
+                    {isRTL ? "عنوان الورشة (عربي) *" : "Workshop Title (Arabic) *"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="مثال: ورشة العمل الحر والذكاء الاصطناعي"
+                    required
+                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-bold text-slate-950 placeholder:text-slate-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-black text-slate-900 mb-1.5">
+                    {isRTL ? "عنوان الورشة (English)" : "Workshop Title (English)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={titleEn}
+                    onChange={(e) => setTitleEn(e.target.value)}
+                    placeholder="e.g. AI & Freelancing Workshop"
+                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-bold text-slate-950 placeholder:text-slate-400"
+                  />
+                </div>
               </div>
 
-              {/* Date & Location in Two Columns */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Date, Location (AR + EN) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">
                     {isRTL ? "تاريخ موعد الورشة *" : "Event Date *"}
@@ -646,32 +702,50 @@ export default function EventFormModal({
 
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">
-                    {isRTL ? "مكان انعقاد الورشة" : "Location"}
+                    {isRTL ? "مكان الانعقاد (عربي)" : "Location (Arabic)"}
                   </label>
                   <input
                     type="text"
+                    dir="rtl"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    placeholder={isRTL ? "مساحة إديوهب غزة" : "EduHub Space"}
+                    placeholder="مساحة إديوهب غزة"
                     className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-semibold text-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    {isRTL ? "مكان الانعقاد (English)" : "Location (English)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={locationEn}
+                    onChange={(e) => setLocationEn(e.target.value)}
+                    placeholder="EduHub Gaza Space"
+                    className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-semibold text-slate-900"
                   />
                 </div>
               </div>
 
-              {/* Category / Type & Tag */}
+              {/* Category / Type & Tag (AR + EN) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">
-                    {isRTL ? "تصنيف الورشة" : "Category / Type"}
+                    {isRTL ? "تصنيف الورشة (عربي)" : "Category / Type (Arabic)"}
                   </label>
                   <select
                     value={type}
-                    onChange={(e) => setType(e.target.value)}
+                    onChange={(e) => handleArabicTypeChange(e.target.value)}
                     className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-semibold text-slate-900 bg-white"
                   >
-                    {defaultTypes.map((tVal, idx) => (
-                      <option key={idx} value={tVal}>
-                        {tVal}
+                    {!EVENT_TYPE_OPTIONS.some((opt) => opt.ar === type) && type && (
+                      <option value={type}>{type}</option>
+                    )}
+                    {EVENT_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt.ar} value={opt.ar}>
+                        {isRTL ? opt.ar : `${opt.en} (${opt.ar})`}
                       </option>
                     ))}
                   </select>
@@ -679,7 +753,23 @@ export default function EventFormModal({
 
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">
-                    {isRTL ? "الشارة (Tag)" : "Tag"}
+                    {isRTL ? "تصنيف الورشة (English)" : "Category / Type (English)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={typeEn}
+                    onChange={(e) => setTypeEn(e.target.value)}
+                    placeholder="Workshop / Hands-on Training"
+                    className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-semibold text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    {isRTL ? "الشارة (عربي - Tag)" : "Tag (Arabic)"}
                   </label>
                   <input
                     type="text"
@@ -687,6 +777,51 @@ export default function EventFormModal({
                     onChange={(e) => setTag(e.target.value)}
                     placeholder="EduHub"
                     className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-semibold text-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    {isRTL ? "الشارة (English Tag)" : "Tag (English)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={tagEn}
+                    onChange={(e) => setTagEn(e.target.value)}
+                    placeholder="EduHub"
+                    className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-semibold text-slate-900"
+                  />
+                </div>
+              </div>
+
+              {/* Optional Instructor (AR + EN) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    {isRTL ? "المدرب/ة (عربي - اختياري)" : "Instructor (Arabic - Optional)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={instructor}
+                    onChange={(e) => setInstructor(e.target.value)}
+                    placeholder="مثال: أ. يقين"
+                    className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-semibold text-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    {isRTL ? "المدرب/ة (English - Optional)" : "Instructor (English - Optional)"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={instructorEn}
+                    onChange={(e) => setInstructorEn(e.target.value)}
+                    placeholder="e.g. Yaqeen"
+                    className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-semibold text-slate-900"
                   />
                 </div>
               </div>
@@ -880,32 +1015,55 @@ export default function EventFormModal({
                 </div>
               )}
 
-              {/* Description & Outcomes */}
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
-                  {status === "completed"
-                    ? isRTL
-                      ? "توثيق مخرجات وما تم إنجازه في الورشة"
-                      : "Document Outcomes & Highlights"
-                    : isRTL
-                    ? "وصف ومحاور الورشة التدريبية"
-                    : "Workshop Description"}
-                </label>
-                <textarea
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder={
-                    status === "completed"
+              {/* Bilingual Description & Outcomes */}
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    {status === "completed"
                       ? isRTL
-                        ? "اكتب هنا نبذة توثيقية عن فعاليات الورشة، عدد الحضور، وأهم ما أنجزه الطلاب..."
-                        : "Document workshop highlights, attendance, and student accomplishments..."
+                        ? "توثيق مخرجات وما تم إنجازه في الورشة (عربي)"
+                        : "Document Outcomes & Highlights (Arabic)"
                       : isRTL
-                      ? "نبذة موجزة تشرح موضوع الورشة وما سيتعلمه الطالب..."
-                      : "Brief description of topics covered and expected outcomes..."
-                  }
-                  className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-normal text-slate-900 resize-none leading-relaxed"
-                />
+                      ? "وصف ومحاور الورشة التدريبية (عربي)"
+                      : "Workshop Description (Arabic)"}
+                  </label>
+                  <textarea
+                    rows={3}
+                    dir="rtl"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder={
+                      status === "completed"
+                        ? "اكتب هنا نبذة توثيقية عن فعاليات الورشة، عدد الحضور، وأهم ما أنجزه الطلاب..."
+                        : "نبذة موجزة تشرح موضوع الورشة وما سيتعلمه الطالب..."
+                    }
+                    className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-normal text-slate-900 resize-y leading-relaxed"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    {status === "completed"
+                      ? isRTL
+                        ? "توثيق مخرجات الورشة (English — يظهر عند تحويل الموقع للإنجليزية)"
+                        : "Outcomes & Highlights (English)"
+                      : isRTL
+                      ? "وصف ومحاور الورشة (English — يظهر عند تحويل الموقع للإنجليزية)"
+                      : "Workshop Description (English)"}
+                  </label>
+                  <textarea
+                    rows={3}
+                    dir="ltr"
+                    value={descriptionEn}
+                    onChange={(e) => setDescriptionEn(e.target.value)}
+                    placeholder={
+                      status === "completed"
+                        ? "Document workshop highlights, outcomes, and key takeaways in English..."
+                        : "Brief English description of topics covered and expected outcomes..."
+                    }
+                    className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-normal text-slate-900 resize-y leading-relaxed"
+                  />
+                </div>
               </div>
 
               {/* Cover / Studio Photos Upload (رفع مباشر من جهاز الكمبيوتر أو الجوال) */}
@@ -982,17 +1140,34 @@ export default function EventFormModal({
                 {/* Live Card Preview on Website for Completed Workshop */}
                 {status === "completed" && (
                   <div className="mt-3.5 p-3.5 sm:p-4 rounded-2xl bg-sky-50/60 border border-sky-200/90 space-y-2.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-black text-sky-950 flex items-center gap-1.5">
                         <Eye className="w-4 h-4 text-sky-600" />
                         <span>{isRTL ? "معاينة حية لشكل بطاقة الورشة على الموقع للزوار:" : "Live Website Card Preview (Public):"}</span>
                       </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200">
-                        {isRTL ? "تمت الورشة وموثقة" : "Completed"}
-                      </span>
+                      <div className="flex items-center gap-1 p-0.5 rounded-lg bg-white border border-sky-200">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewLang("ar")}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer transition-colors ${
+                            previewLang === "ar" ? "bg-sky-600 text-white" : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          AR
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewLang("en")}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer transition-colors ${
+                            previewLang === "en" ? "bg-sky-600 text-white" : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          EN
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="max-w-sm mx-auto bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                    <div dir={previewLang === "ar" ? "rtl" : "ltr"} className="max-w-sm mx-auto bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
                       <div className="relative h-36 w-full bg-slate-100 overflow-hidden">
                         <Image
                           src={previewSrc}
@@ -1004,29 +1179,33 @@ export default function EventFormModal({
                         <div className="absolute top-2.5 start-2.5 z-10">
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/95 text-slate-800 shadow-xs border border-white/60">
                             <Calendar className="w-3 h-3 text-emerald-600" />
-                            <span>{eventDate || "2026-11-20"}</span>
+                            <span>{eventDate || "2026-12-30"}</span>
                           </span>
                         </div>
                         <div className="absolute top-2.5 end-2.5 z-10">
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-600 text-white shadow-xs">
                             <Camera className="w-3 h-3" />
-                            <span>{isRTL ? "تمت الورشة" : "Completed"}</span>
+                            <span>{previewLang === "ar" ? "تمت الورشة" : "Completed"}</span>
                           </span>
                         </div>
                       </div>
                       <div className="p-3">
                         <h4 className="text-xs sm:text-sm font-black text-slate-900 mb-1 line-clamp-1">
-                          {title || (isRTL ? "عنوان ورشة العمل" : "Workshop Title")}
+                          {previewLang === "en"
+                            ? (titleEn.trim() || title || "Workshop Title")
+                            : (title || "عنوان ورشة العمل")}
                         </h4>
                         <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
-                          {description || (isRTL ? "توثيق مخرجات وتفاصيل الورشة..." : "Workshop documentation details...")}
+                          {previewLang === "en"
+                            ? (descriptionEn.trim() || description || "Workshop documentation details...")
+                            : (description || "توثيق مخرجات وتفاصيل الورشة...")}
                         </p>
                         <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between">
                           <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md">
-                            {tag || "EduHub"}
+                            {previewLang === "en" ? (tagEn.trim() || tag || "EduHub") : (tag || "EduHub")}
                           </span>
                           <span className="text-[10px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-100">
-                            {isRTL ? "تمت الورشة وتوثيقها ✓" : "Completed & Documented"}
+                            {previewLang === "ar" ? "تمت الورشة وتوثيقها ✓" : "Completed & Documented"}
                           </span>
                         </div>
                       </div>
@@ -1131,19 +1310,16 @@ export default function EventFormModal({
                   <span>{isRTL ? "أسئلة مخصصة إضافية لهذه الورشة (اختياري):" : "Custom Additional Questions:"}</span>
                 </label>
 
-                {/* Add Custom Question Input */}
+                {/* Add Custom Question Input (AR + optional EN) */}
                 <div className="p-3 rounded-2xl bg-emerald-50/40 border border-emerald-200/80 space-y-2.5">
-                  <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input
                       type="text"
+                      dir="rtl"
                       value={newQuestionText}
                       onChange={(e) => setNewQuestionText(e.target.value)}
-                      placeholder={
-                        isRTL
-                          ? "اكتب نص السؤال الإضافي (مثال: هل تمتلك جهاز لابتوب خاص؟)"
-                          : "Enter additional question text"
-                      }
-                      className="flex-1 px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-semibold text-slate-900"
+                      placeholder="السؤال بالعربي (مثال: هل تمتلك لابتوب خاص؟)"
+                      className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-semibold text-slate-900"
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
@@ -1151,6 +1327,33 @@ export default function EventFormModal({
                         }
                       }}
                     />
+
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={newQuestionTextEn}
+                      onChange={(e) => setNewQuestionTextEn(e.target.value)}
+                      placeholder="Question in English (optional)"
+                      className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-semibold text-slate-900"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddQuestion();
+                        }
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={newQuestionRequired}
+                        onChange={(e) => setNewQuestionRequired(e.target.checked)}
+                        className="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <span>{isRTL ? "سؤال إجباري يلزم الطالب بالإجابة" : "Mark as required"}</span>
+                    </label>
 
                     <button
                       type="button"
@@ -1162,16 +1365,6 @@ export default function EventFormModal({
                       <span>{isRTL ? "إضافة السؤال" : "Add Question"}</span>
                     </button>
                   </div>
-
-                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={newQuestionRequired}
-                      onChange={(e) => setNewQuestionRequired(e.target.checked)}
-                      className="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500"
-                    />
-                    <span>{isRTL ? "سؤال إجباري يلزم الطالب بالإجابة" : "Mark as required"}</span>
-                  </label>
                 </div>
 
                 {/* List of Custom Questions */}
@@ -1186,9 +1379,16 @@ export default function EventFormModal({
                           <span className="w-5 h-5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-black flex items-center justify-center shrink-0">
                             {idx + 1}
                           </span>
-                          <span className="text-xs font-bold text-slate-900 truncate">
-                            {q.label}
-                          </span>
+                          <div className="min-w-0">
+                            <span className="text-xs font-bold text-slate-900 truncate block">
+                              {q.label}
+                            </span>
+                            {q.label_en && (
+                              <span dir="ltr" className="text-[11px] font-medium text-sky-700 truncate block">
+                                {q.label_en}
+                              </span>
+                            )}
+                          </div>
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
