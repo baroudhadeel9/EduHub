@@ -15,6 +15,8 @@ interface MemberProfileAchievementsTabProps {
   isRTL: boolean;
   achievementModalOpen: boolean;
   setAchievementModalOpen: (open: boolean) => void;
+  editingAchievement?: MemberAchievementItem | null;
+  setEditingAchievement?: (item: MemberAchievementItem | null) => void;
   achievementSubmitting: boolean;
   achievementFeedback: { type: "success" | "error"; message: string } | null;
   handleSaveAchievement: (data: any) => Promise<boolean>;
@@ -29,6 +31,8 @@ export default function MemberProfileAchievementsTab({
   isRTL,
   achievementModalOpen,
   setAchievementModalOpen,
+  editingAchievement = null,
+  setEditingAchievement,
   achievementSubmitting,
   achievementFeedback,
   handleSaveAchievement,
@@ -37,10 +41,15 @@ export default function MemberProfileAchievementsTab({
   handleDeleteAchievement,
   deletingAchievementId,
 }: MemberProfileAchievementsTabProps) {
-  if (achievementModalOpen) {
+  if (achievementModalOpen || editingAchievement) {
     return (
       <AchievementFormView
-        onBack={() => setAchievementModalOpen(false)}
+        key={editingAchievement?.id || "new"}
+        initialItem={editingAchievement}
+        onBack={() => {
+          setAchievementModalOpen(false);
+          setEditingAchievement?.(null);
+        }}
         onSubmit={handleSaveAchievement}
         targetName={member.name}
         isSubmitting={achievementSubmitting}
@@ -112,6 +121,7 @@ export default function MemberProfileAchievementsTab({
             key={item.id}
             item={item}
             onOpenDetails={(ach) => setSelectedAchievement(ach)}
+            onEdit={setEditingAchievement ? (ach) => setEditingAchievement(ach) : undefined}
             onDelete={handleDeleteAchievement}
             isDeleting={deletingAchievementId === item.id}
             canDelete={true}
@@ -151,6 +161,7 @@ export default function MemberProfileAchievementsTab({
         item={selectedAchievement}
         isOpen={!!selectedAchievement}
         onClose={() => setSelectedAchievement(null)}
+        onEdit={setEditingAchievement ? (ach) => setEditingAchievement(ach) : undefined}
         onDelete={handleDeleteAchievement}
         canDelete={true}
       />

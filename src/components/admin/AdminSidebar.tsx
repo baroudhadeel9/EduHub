@@ -21,6 +21,7 @@ import {
   Sparkles,
   LayoutTemplate,
   ShieldCheck,
+  Trophy,
 } from "lucide-react";
 import AdminAccountsModal from "@/components/admin/AdminAccountsModal";
 
@@ -126,6 +127,13 @@ export default function AdminSidebar({
           ? { text: String(realCounts.totalMembers), bg: "bg-emerald-100 text-emerald-800" }
           : null,
       href: "/admin/members",
+    },
+    {
+      id: "achievements",
+      label: isRTL ? "إنجازات الطلاب" : "Student Achievements",
+      icon: Trophy,
+      badge: null,
+      href: "/admin/achievements",
     },
     {
       id: "dues",

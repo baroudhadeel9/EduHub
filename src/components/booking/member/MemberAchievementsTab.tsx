@@ -15,8 +15,10 @@ import {
   MemberAchievementItem,
   getMemberAchievementsApi,
   createMemberAchievementApi,
+  updateMemberAchievementApi,
   deleteMemberAchievementApi,
   CreateAchievementPayload,
+  UpdateAchievementPayload,
 } from "@/services/achievements";
 import {
   AchievementCard,
@@ -28,6 +30,7 @@ export default function MemberAchievementsTab() {
   const [achievements, setAchievements] = useState<MemberAchievementItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
+  const [editingAchievement, setEditingAchievement] = useState<MemberAchievementItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [deleteLoadingId, setDeleteLoadingId] = useState<string | null>(null);
   const [selectedAchievement, setSelectedAchievement] = useState<MemberAchievementItem | null>(null);
@@ -68,6 +71,26 @@ export default function MemberAchievementsTab() {
     }
   };
 
+  const handleUpdate = async (payload: UpdateAchievementPayload): Promise<boolean> => {
+    if (!editingAchievement) return false;
+    setSubmitting(true);
+    setFeedback(null);
+
+    const res = await updateMemberAchievementApi(editingAchievement.id, payload);
+    setSubmitting(false);
+
+    if (res.success && res.data) {
+      setAchievements((prev) => prev.map((a) => (a.id === res.data!.id ? res.data! : a)));
+      setEditingAchievement(null);
+      setFeedback({ type: "success", message: res.message || "تم تحديث إنجازك وصوره بنجاح!" });
+      setTimeout(() => setFeedback(null), 5000);
+      return true;
+    }
+
+    setFeedback({ type: "error", message: res.message || "تعذر تعديل الإنجاز." });
+    return false;
+  };
+
   const handleDelete = async (id: string, itemTitle: string) => {
     if (!window.confirm(`هل أنت متأكد من حذف إنجاز "${itemTitle}"؟`)) {
       return;
@@ -98,6 +121,19 @@ export default function MemberAchievementsTab() {
       <AchievementFormView
         onBack={() => setIsCreating(false)}
         onSubmit={handleCreate}
+        isSubmitting={submitting}
+        feedback={feedback}
+      />
+    );
+  }
+
+  if (editingAchievement) {
+    return (
+      <AchievementFormView
+        key={editingAchievement.id}
+        initialItem={editingAchievement}
+        onBack={() => setEditingAchievement(null)}
+        onSubmit={handleUpdate}
         isSubmitting={submitting}
         feedback={feedback}
       />
@@ -189,17 +225,48 @@ export default function MemberAchievementsTab() {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5">
-          {filtered.map((item) => (
-            <AchievementCard
-              key={item.id}
-              item={item}
-              onOpenDetails={(ach) => setSelectedAchievement(ach)}
-              onDelete={handleDelete}
-              isDeleting={deleteLoadingId === item.id}
-              canDelete={true}
-            />
-          ))}
+        <div className="space-y-3.5">
+          {achievements.length > 1 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+              <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0 ms-1" />
+              {[
+                { key: "all", label: "الكل" },
+                { key: "project", label: "مشاريع" },
+                { key: "freelance_job", label: "عمل حر" },
+                { key: "certificate", label: "شهادات" },
+                { key: "employment", label: "توظيف" },
+                { key: "competition", label: "مسابقات" },
+                { key: "other", label: "أخرى" },
+              ].map((cat) => (
+                <button
+                  key={cat.key}
+                  type="button"
+                  onClick={() => setActiveFilter(cat.key)}
+                  className={`px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                    activeFilter === cat.key
+                      ? "bg-emerald-600 text-white shadow-2xs"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5">
+            {filtered.map((item) => (
+              <AchievementCard
+                key={item.id}
+                item={item}
+                onOpenDetails={(ach) => setSelectedAchievement(ach)}
+                onEdit={(ach) => setEditingAchievement(ach)}
+                onDelete={handleDelete}
+                isDeleting={deleteLoadingId === item.id}
+                canDelete={true}
+              />
+            ))}
+          </div>
         </div>
       )}
 
@@ -208,6 +275,7 @@ export default function MemberAchievementsTab() {
         item={selectedAchievement}
         isOpen={!!selectedAchievement}
         onClose={() => setSelectedAchievement(null)}
+        onEdit={(ach) => setEditingAchievement(ach)}
         onDelete={handleDelete}
         canDelete={true}
       />

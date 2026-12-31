@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Upload,
   X,
@@ -11,11 +11,18 @@ import {
   Sparkles,
   ArrowRight,
 } from "lucide-react";
-import { CreateAchievementPayload } from "@/services/achievements";
+import {
+  CreateAchievementPayload,
+  UpdateAchievementPayload,
+  MemberAchievementItem,
+  AchievementImageItem,
+} from "@/services/achievements";
+import { sanitizeExternalUrl } from "@/utils/url";
 
 export interface AchievementFormViewProps {
   onBack: () => void;
-  onSubmit: (payload: CreateAchievementPayload) => Promise<boolean>;
+  onSubmit: (payload: CreateAchievementPayload & UpdateAchievementPayload) => Promise<boolean>;
+  initialItem?: MemberAchievementItem | null;
   targetName?: string;
   isSubmitting: boolean;
   feedback?: { type: "success" | "error"; message: string } | null;
@@ -24,31 +31,62 @@ export interface AchievementFormViewProps {
 export function AchievementFormView({
   onBack,
   onSubmit,
+  initialItem = null,
   targetName,
   isSubmitting,
   feedback,
 }: AchievementFormViewProps) {
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("project");
+  const isEditing = Boolean(initialItem);
+
+  const [title, setTitle] = useState(() => initialItem?.title || "");
+  const [category, setCategory] = useState(() => initialItem?.category || "project");
   const [dateAchieved, setDateAchieved] = useState(() => {
+    if (initialItem?.date_achieved) return initialItem.date_achieved;
     try {
-      return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Gaza", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Gaza",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date());
     } catch {
       return new Date().toISOString().split("T")[0];
     }
   });
-  const [linkUrl, setLinkUrl] = useState("");
-  const [skillsUsed, setSkillsUsed] = useState("");
-  const [description, setDescription] = useState("");
-  const [eduhubImpactNote, setEduhubImpactNote] = useState("");
+  const [linkUrl, setLinkUrl] = useState(() => initialItem?.link_url || "");
+  const [skillsUsed, setSkillsUsed] = useState(() => initialItem?.skills_used || "");
+  const [description, setDescription] = useState(() => initialItem?.description || "");
+  const [eduhubImpactNote, setEduhubImpactNote] = useState(() => initialItem?.eduhub_impact_note || "");
 
-  // Multiple Images + Cover Index
+  // Existing gallery images (only numeric DB IDs can be removed individually)
+  const [existingImages, setExistingImages] = useState<AchievementImageItem[]>(() =>
+    (initialItem?.images || []).filter((img) => /^\d+$/.test(String(img.id)))
+  );
+  const [removedImageIds, setRemovedImageIds] = useState<string[]>([]);
+
+  // Newly selected files + fast object URL previews
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
-  const [coverIndex, setCoverIndex] = useState<number>(0);
+  const previewUrlsRef = useRef<string[]>([]);
+
+  // Unified cover key: existing image ID (e.g. "42") or newly added image ("new:0")
+  const [selectedCoverKey, setSelectedCoverKey] = useState<string>(() => {
+    const existing = (initialItem?.images || []).filter((img) => /^\d+$/.test(String(img.id)));
+    const cov = existing.find((img) => img.is_cover) || existing[0];
+    return cov ? String(cov.id) : "new:0";
+  });
   const [formError, setFormError] = useState<string | null>(null);
 
-  const handleFilesChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    return () => {
+      previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      previewUrlsRef.current = [];
+    };
+  }, []);
+
+  const totalImagesCount = existingImages.length + selectedFiles.length;
+
+  const handleFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     if (!files.length) return;
@@ -65,55 +103,90 @@ export function AchievementFormView({
       return;
     }
 
-    if (selectedFiles.length + files.length > 10) {
+    if (totalImagesCount + files.length > 10) {
       setFormError("الحد الأقصى للصور هو 10 صور لكل مشروع.");
       return;
     }
 
     setFormError(null);
-    const readFileAsDataUrl = (file: File) =>
-      new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve((reader.result as string) || "");
-        reader.readAsDataURL(file);
-      });
-
-    const newPreviews = await Promise.all(files.map(readFileAsDataUrl));
+    const newUrls = files.map((file) => URL.createObjectURL(file));
+    previewUrlsRef.current.push(...newUrls);
     setSelectedFiles((prev) => [...prev, ...files]);
-    setPreviews((prev) => [...prev, ...newPreviews]);
+    setPreviews((prev) => [...prev, ...newUrls]);
+
+    if (existingImages.length === 0 && selectedFiles.length === 0) {
+      setSelectedCoverKey("new:0");
+    }
   };
 
-  const handleRemoveImage = (index: number) => {
+  const handleRemoveExistingImage = (imgId: string) => {
+    const remaining = existingImages.filter((img) => String(img.id) !== String(imgId));
+    setExistingImages(remaining);
+    setRemovedImageIds((prev) => (prev.includes(String(imgId)) ? prev : [...prev, String(imgId)]));
+
+    if (selectedCoverKey === String(imgId)) {
+      if (remaining.length > 0) {
+        setSelectedCoverKey(String(remaining[0].id));
+      } else if (selectedFiles.length > 0) {
+        setSelectedCoverKey("new:0");
+      } else {
+        setSelectedCoverKey("");
+      }
+    }
+  };
+
+  const handleRemoveNewImage = (index: number) => {
+    const urlToRevoke = previews[index];
+    if (urlToRevoke) {
+      URL.revokeObjectURL(urlToRevoke);
+      previewUrlsRef.current = previewUrlsRef.current.filter((u) => u !== urlToRevoke);
+    }
+
     const updatedFiles = selectedFiles.filter((_, i) => i !== index);
     const updatedPreviews = previews.filter((_, i) => i !== index);
     setSelectedFiles(updatedFiles);
     setPreviews(updatedPreviews);
 
-    if (coverIndex === index) {
-      setCoverIndex(0);
-    } else if (coverIndex > index) {
-      setCoverIndex((prev) => prev - 1);
+    if (selectedCoverKey === `new:${index}`) {
+      if (existingImages.length > 0) {
+        setSelectedCoverKey(String(existingImages[0].id));
+      } else if (updatedFiles.length > 0) {
+        setSelectedCoverKey("new:0");
+      } else {
+        setSelectedCoverKey("");
+      }
+    } else if (selectedCoverKey.startsWith("new:")) {
+      const currentNewIdx = Number(selectedCoverKey.slice(4));
+      if (Number.isFinite(currentNewIdx) && currentNewIdx > index) {
+        setSelectedCoverKey(`new:${currentNewIdx - 1}`);
+      }
     }
-  };
-
-  const handleSetCover = (index: number) => {
-    setCoverIndex(index);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
 
-    const payload: CreateAchievementPayload = {
+    const coverIndex = selectedCoverKey.startsWith("new:")
+      ? Math.max(0, Number(selectedCoverKey.slice(4)) || 0)
+      : 0;
+
+    const payload: CreateAchievementPayload & UpdateAchievementPayload = {
       title: title.trim(),
       category,
       date_achieved: dateAchieved || undefined,
-      link_url: linkUrl.trim() || undefined,
-      skills_used: skillsUsed.trim() || undefined,
-      description: description.trim() || undefined,
-      eduhub_impact_note: eduhubImpactNote.trim() || undefined,
+      link_url: linkUrl.trim(),
+      skills_used: skillsUsed.trim(),
+      description: description.trim(),
+      eduhub_impact_note: eduhubImpactNote.trim(),
       images: selectedFiles,
       cover_index: coverIndex,
+      ...(isEditing
+        ? {
+            remove_image_ids: removedImageIds,
+            cover_image_id: selectedCoverKey || undefined,
+          }
+        : {}),
     };
 
     const success = await onSubmit(payload);
@@ -137,10 +210,16 @@ export function AchievementFormView({
           </button>
           <div>
             <h2 className="text-base sm:text-xl font-black text-[#0c2340]">
-              توثيق إنجاز أو مشروع جديد
+              {isEditing ? "تعديل بيانات وصور الإنجاز" : "توثيق إنجاز أو مشروع جديد"}
             </h2>
             <p className="text-xs text-slate-400 font-medium">
-              {targetName ? `إضافة مشروع للعضو: ${targetName}` : "سجل أعمالك ومشروعاتك بمساحة مريحة وتفاصيل متكاملة"}
+              {targetName
+                ? isEditing
+                  ? `تعديل مشروع للعضو: ${targetName}`
+                  : `إضافة مشروع للعضو: ${targetName}`
+                : isEditing
+                ? "عدّل تفاصيل المشروع أو أضف/بدّل صور المعرض والغلاف"
+                : "سجل أعمالك ومشروعاتك بمساحة مريحة وتفاصيل متكاملة"}
             </p>
           </div>
         </div>
@@ -269,13 +348,13 @@ export function AchievementFormView({
               </h3>
             </div>
             <span className="text-xs font-mono font-bold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-lg">
-              {selectedFiles.length} / 10 صور محددة
+              {totalImagesCount} / 10 صور محددة
             </span>
           </div>
 
           <input
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp,image/gif"
             multiple
             id="multiAchievementImagesPage"
             onChange={handleFilesChange}
@@ -297,21 +376,73 @@ export function AchievementFormView({
             </span>
           </label>
 
-          {previews.length > 0 && (
+          {(existingImages.length > 0 || previews.length > 0) && (
             <div className="space-y-2 pt-2">
               <div className="text-xs font-bold text-slate-600">
                 الصور المرفوعة (اضغط &quot;تعيين كغلاف&quot; على الصورة التي ترغب بظهورها كواجهة للمشروع):
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {previews.map((src, idx) => {
-                  const isCover = coverIndex === idx;
+                {existingImages.map((img) => {
+                  const key = String(img.id);
+                  const isCover = selectedCoverKey === key;
+                  const safeUrl = sanitizeExternalUrl(img.url);
                   return (
                     <div
-                      key={idx}
+                      key={`existing-${key}`}
                       className={`relative rounded-2xl overflow-hidden aspect-[4/3] bg-slate-900 border-2 transition-all ${
                         isCover
                           ? "border-amber-400 ring-4 ring-amber-400/30 shadow-md"
                           : "border-slate-200 hover:border-slate-400"
+                      }`}
+                    >
+                      {safeUrl && (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={safeUrl}
+                          alt="Existing achievement"
+                          className="w-full h-full object-cover"
+                          loading="lazy"
+                        />
+                      )}
+
+                      {isCover ? (
+                        <div className="absolute top-2 start-2 z-10 px-2 py-1 rounded-lg bg-amber-400 text-slate-950 font-black text-[10px] sm:text-xs flex items-center gap-1 shadow-md">
+                          <Star className="w-3 h-3 fill-current" />
+                          <span>الغلاف الرسمي</span>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCoverKey(key)}
+                          className="absolute top-2 start-2 z-10 px-2 py-1 rounded-lg bg-black/75 hover:bg-black/90 text-white font-bold text-[10px] sm:text-xs flex items-center gap-1 cursor-pointer active:scale-95 transition-all shadow-md"
+                        >
+                          <Star className="w-3 h-3 text-amber-300" />
+                          <span>تعيين كغلاف</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveExistingImage(key)}
+                        className="absolute top-2 end-2 z-10 w-7 h-7 rounded-lg bg-black/75 hover:bg-rose-600 text-white flex items-center justify-center transition-colors cursor-pointer shadow-md"
+                        title="حذف هذه الصورة"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+
+                {previews.map((src, idx) => {
+                  const key = `new:${idx}`;
+                  const isCover = selectedCoverKey === key;
+                  return (
+                    <div
+                      key={`new-${idx}`}
+                      className={`relative rounded-2xl overflow-hidden aspect-[4/3] bg-slate-900 border-2 transition-all ${
+                        isCover
+                          ? "border-amber-400 ring-4 ring-amber-400/30 shadow-md"
+                          : "border-emerald-300 hover:border-emerald-500"
                       }`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -321,16 +452,15 @@ export function AchievementFormView({
                         className="w-full h-full object-cover"
                       />
 
-                      {/* Cover Badge / Button */}
                       {isCover ? (
                         <div className="absolute top-2 start-2 z-10 px-2 py-1 rounded-lg bg-amber-400 text-slate-950 font-black text-[10px] sm:text-xs flex items-center gap-1 shadow-md">
                           <Star className="w-3 h-3 fill-current" />
-                          <span>الغلاف الرسمي ⭐</span>
+                          <span>الغلاف الجديد</span>
                         </div>
                       ) : (
                         <button
                           type="button"
-                          onClick={() => handleSetCover(idx)}
+                          onClick={() => setSelectedCoverKey(key)}
                           className="absolute top-2 start-2 z-10 px-2 py-1 rounded-lg bg-black/75 hover:bg-black/90 text-white font-bold text-[10px] sm:text-xs flex items-center gap-1 cursor-pointer active:scale-95 transition-all shadow-md"
                         >
                           <Star className="w-3 h-3 text-amber-300" />
@@ -338,10 +468,9 @@ export function AchievementFormView({
                         </button>
                       )}
 
-                      {/* Remove Button */}
                       <button
                         type="button"
-                        onClick={() => handleRemoveImage(idx)}
+                        onClick={() => handleRemoveNewImage(idx)}
                         className="absolute top-2 end-2 z-10 w-7 h-7 rounded-lg bg-black/75 hover:bg-rose-600 text-white flex items-center justify-center transition-colors cursor-pointer shadow-md"
                         title="حذف هذه الصورة"
                       >
@@ -429,7 +558,7 @@ export function AchievementFormView({
             ) : (
               <>
                 <CheckCircle2 className="w-4 h-4" />
-                <span>حفظ وتوثيق الإنجاز</span>
+                <span>{isEditing ? "حفظ التعديلات على الإنجاز" : "حفظ وتوثيق الإنجاز"}</span>
               </>
             )}
           </button>

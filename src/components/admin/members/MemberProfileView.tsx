@@ -16,8 +16,10 @@ import {
 import { settleMemberDuesApi } from "@/services/dues";
 import {
   createAdminMemberAchievementApi,
+  updateAdminAchievementApi,
   deleteAdminMemberAchievementApi,
   CreateAchievementPayload,
+  UpdateAchievementPayload,
   MemberAchievementItem,
 } from "@/services/achievements";
 import {
@@ -245,17 +247,42 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
 
   // Achievements State (Admin management)
   const [achievementModalOpen, setAchievementModalOpen] = useState(false);
+  const [editingAchievement, setEditingAchievement] = useState<MemberAchievementItem | null>(null);
   const [achievementSubmitting, setAchievementSubmitting] = useState(false);
   const [achievementFilter, setAchievementFilter] = useState<string>("all");
   const [achievementFeedback, setAchievementFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [deletingAchievementId, setDeletingAchievementId] = useState<string | null>(null);
   const [selectedAchievement, setSelectedAchievement] = useState<MemberAchievementItem | null>(null);
 
-  const handleSaveAchievement = async (payload: CreateAchievementPayload): Promise<boolean> => {
+  const handleSaveAchievement = async (
+    payload: CreateAchievementPayload & UpdateAchievementPayload
+  ): Promise<boolean> => {
     if (!member) return false;
 
     setAchievementSubmitting(true);
     setAchievementFeedback(null);
+
+    if (editingAchievement) {
+      const res = await updateAdminAchievementApi(editingAchievement.id, payload);
+      setAchievementSubmitting(false);
+
+      if (res.success && res.data) {
+        const updatedList = (member.achievements || []).map((a) =>
+          a.id === res.data!.id ? res.data! : a
+        );
+        setMember({
+          ...member,
+          achievements: updatedList,
+          achievementsCount: updatedList.length,
+        });
+        setEditingAchievement(null);
+        setAchievementFeedback({ type: "success", message: res.message || "تم تعديل المشروع بنجاح!" });
+        setTimeout(() => setAchievementFeedback(null), 5000);
+        return true;
+      }
+      setAchievementFeedback({ type: "error", message: res.message || "فشل تعديل المشروع." });
+      return false;
+    }
 
     const res = await createAdminMemberAchievementApi(member.id, payload);
     setAchievementSubmitting(false);
@@ -786,6 +813,8 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
               isRTL={isRTL}
               achievementModalOpen={achievementModalOpen}
               setAchievementModalOpen={setAchievementModalOpen}
+              editingAchievement={editingAchievement}
+              setEditingAchievement={setEditingAchievement}
               achievementSubmitting={achievementSubmitting}
               achievementFeedback={achievementFeedback}
               handleSaveAchievement={handleSaveAchievement}

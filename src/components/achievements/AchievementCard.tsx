@@ -1,16 +1,19 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { sanitizeExternalUrl } from "@/utils/url";
 import {
   ExternalLink,
   Trash2,
+  Edit2,
   Calendar,
   Sparkles,
   Tag,
   Eye,
   Layers,
   Loader2,
+  User,
 } from "lucide-react";
 import { MemberAchievementItem } from "@/services/achievements";
 import { CATEGORY_METAS } from "./AchievementShowcase";
@@ -21,17 +24,21 @@ import { CATEGORY_METAS } from "./AchievementShowcase";
 export interface AchievementCardProps {
   item: MemberAchievementItem;
   onOpenDetails: (item: MemberAchievementItem) => void;
+  onEdit?: (item: MemberAchievementItem) => void;
   onDelete?: (id: string, title: string) => void;
   isDeleting?: boolean;
   canDelete?: boolean;
+  showMemberBadge?: boolean;
 }
 
 export function AchievementCard({
   item,
   onOpenDetails,
+  onEdit,
   onDelete,
   isDeleting,
   canDelete = true,
+  showMemberBadge = false,
 }: AchievementCardProps) {
   const cat = CATEGORY_METAS[item.category] || CATEGORY_METAS.other;
   const CatIcon = cat.icon;
@@ -60,6 +67,7 @@ export function AchievementCard({
               alt={item.title}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
               loading="lazy"
+              decoding="async"
             />
             {/* Subtle Gradient Overlay */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent opacity-70 group-hover:opacity-85 transition-opacity" />
@@ -111,7 +119,17 @@ export function AchievementCard({
       {/* ── Card Body Details ── */}
       <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between space-y-3 sm:space-y-4">
         <div className="space-y-2">
-          {/* Header Row: Title */}
+          {/* Header Row: Student badge (admin view) + Title */}
+          {showMemberBadge && item.member && (
+            <Link
+              href={`/admin/members/${item.member.id}`}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200/80 text-[11px] font-bold transition-colors max-w-full"
+            >
+              <User className="w-3 h-3 text-emerald-600 shrink-0" />
+              <span className="truncate">{item.member.name}</span>
+            </Link>
+          )}
+
           <h3
             onClick={() => onOpenDetails(item)}
             className="text-sm sm:text-base font-black text-[#0c2340] hover:text-emerald-700 transition-colors cursor-pointer leading-snug line-clamp-2"
@@ -203,21 +221,34 @@ export function AchievementCard({
             )}
           </div>
 
-          {canDelete && onDelete && (
-            <button
-              type="button"
-              disabled={isDeleting}
-              onClick={() => onDelete(item.id, item.title)}
-              className="p-2 sm:p-2.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
-              title="حذف الإنجاز"
-            >
-              {isDeleting ? (
-                <Loader2 className="w-4 h-4 animate-spin text-rose-600" />
-              ) : (
-                <Trash2 className="w-4 h-4" />
-              )}
-            </button>
-          )}
+          <div className="flex items-center gap-1 shrink-0">
+            {onEdit && (
+              <button
+                type="button"
+                onClick={() => onEdit(item)}
+                className="p-2 sm:p-2.5 rounded-xl text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+                title="تعديل الإنجاز"
+              >
+                <Edit2 className="w-4 h-4" />
+              </button>
+            )}
+
+            {canDelete && onDelete && (
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => onDelete(item.id, item.title)}
+                className="p-2 sm:p-2.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                title="حذف الإنجاز"
+              >
+                {isDeleting ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-rose-600" />
+                ) : (
+                  <Trash2 className="w-4 h-4" />
+                )}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

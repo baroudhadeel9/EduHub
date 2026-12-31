@@ -1,20 +1,20 @@
-import { getMemberAuthSession, getAdminHeaders } from "./applications";
-
-const API_BASE_URL =
-  typeof window !== "undefined"
-    ? "/api/proxy"
-    : process.env.BACKEND_API_URL ||
-      process.env.NEXT_PUBLIC_API_BASE_URL ||
-      (process.env.NODE_ENV === "development" ||
-      process.env.DISABLE_CLOUD_FALLBACK === "true"
-        ? "http://127.0.0.1:8000/api"
-        : "https://eduhub-api-uz1z.onrender.com/api");
+import { getMemberAuthSession } from "./applications";
+import { API_BASE_URL, extractErrorMessage, getAdminHeaders, safeJsonParse } from "./apiClient";
 
 export interface AchievementImageItem {
   id: string;
   url: string;
   is_cover: boolean;
   caption?: string;
+}
+
+export interface AchievementMemberSummary {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string | null;
+  member_type?: string;
+  status?: string;
 }
 
 export interface MemberAchievementItem {
@@ -33,6 +33,15 @@ export interface MemberAchievementItem {
   eduhub_impact_tags?: string | null;
   eduhub_impact_note?: string | null;
   created_at?: string;
+  updated_at?: string | null;
+  member?: AchievementMemberSummary | null;
+}
+
+export interface AdminAchievementsStats {
+  total: number;
+  unique_students: number;
+  with_images: number;
+  total_images: number;
 }
 
 export interface CreateAchievementPayload {
@@ -51,27 +60,32 @@ export interface CreateAchievementPayload {
   image_mime?: string;
 }
 
+export interface UpdateAchievementPayload extends CreateAchievementPayload {
+  remove_image_ids?: string[];
+  cover_image_id?: string;
+}
+
 export async function compressImageClientSide(
   file: File,
-  maxDimension = 1400,
-  quality = 0.82
+  maxDimension = 1280,
+  quality = 0.8
 ): Promise<File> {
-  if (typeof window === "undefined" || !file.type.startsWith("image/") || file.size < 250 * 1024) {
+  if (typeof window === "undefined" || !file.type.startsWith("image/") || file.size < 150 * 1024) {
     return file;
   }
 
   return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
         let { width, height } = img;
         if (width > maxDimension || height > maxDimension) {
           if (width > height) {
-            height = Math.round((height * maxDimension) / width);
+            height = Math.max(1, Math.round((height * maxDimension) / width));
             width = maxDimension;
           } else {
-            width = Math.round((width * maxDimension) / height);
+            width = Math.max(1, Math.round((width * maxDimension) / height));
             height = maxDimension;
           }
         }
@@ -88,42 +102,59 @@ export async function compressImageClientSide(
         ctx.drawImage(img, 0, 0, width, height);
         canvas.toBlob(
           (blob) => {
-            if (!blob) {
+            if (!blob || blob.size >= file.size) {
               resolve(file);
               return;
             }
-            const compressed = new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), {
-              type: "image/jpeg",
+            const compressed = new File([blob], file.name.replace(/\.[^.]+$/, ".webp"), {
+              type: blob.type || "image/webp",
               lastModified: Date.now(),
             });
             resolve(compressed);
           },
-          "image/jpeg",
+          "image/webp",
           quality
         );
-      };
-      img.onerror = () => resolve(file);
-      img.src = e.target?.result as string;
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
     };
-    reader.onerror = () => resolve(file);
-    reader.readAsDataURL(file);
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
   });
 }
 
-function buildAchievementBody(payload: CreateAchievementPayload): { body: BodyInit; headers: Record<string, string> } {
+function buildAchievementBody(
+  payload: CreateAchievementPayload | UpdateAchievementPayload,
+  isUpdate = false
+): { body: BodyInit; headers: Record<string, string> } {
+  const upd = payload as UpdateAchievementPayload;
   const hasFiles = (payload.images && payload.images.length > 0) || payload.image instanceof File;
+  const useMultipart = hasFiles || (isUpdate && Array.isArray(upd.remove_image_ids) && upd.remove_image_ids.length > 0);
 
-  if (hasFiles) {
+  if (useMultipart) {
     const formData = new FormData();
     formData.append("title", payload.title);
     formData.append("category", payload.category);
-    if (payload.description) formData.append("description", payload.description);
+    formData.append("description", payload.description ?? "");
     if (payload.date_achieved) formData.append("date_achieved", payload.date_achieved);
-    if (payload.link_url) formData.append("link_url", payload.link_url);
-    if (payload.skills_used) formData.append("skills_used", payload.skills_used);
-    if (payload.eduhub_impact_tags) formData.append("eduhub_impact_tags", payload.eduhub_impact_tags);
-    if (payload.eduhub_impact_note) formData.append("eduhub_impact_note", payload.eduhub_impact_note);
-    formData.append("cover_index", String(payload.cover_index ?? 0));
+    formData.append("link_url", payload.link_url ?? "");
+    formData.append("skills_used", payload.skills_used ?? "");
+    formData.append("eduhub_impact_tags", payload.eduhub_impact_tags ?? "");
+    formData.append("eduhub_impact_note", payload.eduhub_impact_note ?? "");
+
+    if (typeof payload.cover_index === "number") {
+      formData.append("cover_index", String(payload.cover_index));
+    }
+    if (isUpdate && upd.cover_image_id) {
+      formData.append("cover_image_id", upd.cover_image_id);
+    }
+    if (isUpdate && Array.isArray(upd.remove_image_ids) && upd.remove_image_ids.length > 0) {
+      formData.append("remove_image_ids", JSON.stringify(upd.remove_image_ids));
+    }
 
     if (payload.images && payload.images.length > 0) {
       payload.images.forEach((img) => {
@@ -142,9 +173,6 @@ function buildAchievementBody(payload: CreateAchievementPayload): { body: BodyIn
   };
 }
 
-/**
- * Fetch authenticated member's personal achievements
- */
 function normalizeAchievementProxyUrl(url?: string | null): string | null {
   if (!url) return null;
   const trimmed = url.trim();
@@ -174,6 +202,19 @@ function normalizeAchievementItem(item: MemberAchievementItem): MemberAchievemen
   };
 }
 
+async function compressPayloadImages<T extends CreateAchievementPayload>(payload: T): Promise<T> {
+  const next = { ...payload };
+  if (next.images && next.images.length > 0) {
+    next.images = await Promise.all(next.images.map((img) => compressImageClientSide(img)));
+  } else if (next.image instanceof File) {
+    next.image = await compressImageClientSide(next.image);
+  }
+  return next;
+}
+
+/**
+ * Fetch authenticated member's personal achievements
+ */
 export async function getMemberAchievementsApi(): Promise<MemberAchievementItem[]> {
   try {
     const session = getMemberAuthSession();
@@ -195,8 +236,8 @@ export async function getMemberAchievementsApi(): Promise<MemberAchievementItem[
     });
 
     if (!res.ok) return [];
-    const json = await res.json();
-    const list = Array.isArray(json?.data) ? (json.data as MemberAchievementItem[]) : [];
+    const json = await safeJsonParse<{ data?: MemberAchievementItem[] }>(res);
+    const list = Array.isArray(json?.data) ? json.data : [];
     return list.map(normalizeAchievementItem);
   } catch (err) {
     console.error("Failed to fetch member achievements:", err);
@@ -216,19 +257,8 @@ export async function createMemberAchievementApi(
       return { success: false, message: "يرجى تسجيل الدخول أولاً لإضافة إنجاز." };
     }
 
-    if (payload.images && payload.images.length > 0) {
-      payload.images = await Promise.all(
-        payload.images.map((img) => compressImageClientSide(img))
-      );
-    } else if (payload.image instanceof File) {
-      try {
-        payload.image = await compressImageClientSide(payload.image);
-      } catch {
-        // fallback to raw file
-      }
-    }
-
-    const { body, headers } = buildAchievementBody(payload);
+    const compressed = await compressPayloadImages(payload);
+    const { body, headers } = buildAchievementBody(compressed, false);
     const reqHeaders: Record<string, string> = {
       Accept: "application/json",
       "X-Auth-Scope": "member",
@@ -245,21 +275,74 @@ export async function createMemberAchievementApi(
       body,
     });
 
-    const json = await res.json();
-    if (!res.ok) {
+    const json = await safeJsonParse<{ data?: MemberAchievementItem; message?: string }>(res);
+    if (!res.ok || !json) {
       return {
         success: false,
-        message: json?.message || "تعذر حفظ الإنجاز، يرجى مراجعة البيانات.",
+        message: extractErrorMessage(json, res, "تعذر حفظ الإنجاز، يرجى مراجعة البيانات."),
       };
     }
 
     return {
       success: true,
-      data: json?.data ? normalizeAchievementItem(json.data as MemberAchievementItem) : undefined,
-      message: json?.message || "تم حفظ الإنجاز بنجاح!",
+      data: json.data ? normalizeAchievementItem(json.data) : undefined,
+      message: json.message || "تم حفظ الإنجاز بنجاح!",
     };
   } catch (err) {
     console.error("Failed to create achievement:", err);
+    return {
+      success: false,
+      message: "حدث خطأ أثناء الاتصال بالخادم.",
+    };
+  }
+}
+
+/**
+ * Update an existing achievement for the authenticated member (text, cover, add/remove images)
+ */
+export async function updateMemberAchievementApi(
+  id: string,
+  payload: UpdateAchievementPayload
+): Promise<{ success: boolean; data?: MemberAchievementItem; message?: string }> {
+  try {
+    const session = getMemberAuthSession();
+    if (!session) {
+      return { success: false, message: "يرجى تسجيل الدخول أولاً لتعديل الإنجاز." };
+    }
+
+    const compressed = await compressPayloadImages(payload);
+    const { body, headers } = buildAchievementBody(compressed, true);
+    const reqHeaders: Record<string, string> = {
+      Accept: "application/json",
+      "X-Auth-Scope": "member",
+      ...headers,
+    };
+    if (session.token) {
+      reqHeaders.Authorization = `Bearer ${session.token}`;
+    }
+
+    const res = await fetch(`${API_BASE_URL}/member/achievements/${id}`, {
+      method: "POST",
+      headers: reqHeaders,
+      credentials: "same-origin",
+      body,
+    });
+
+    const json = await safeJsonParse<{ data?: MemberAchievementItem; message?: string }>(res);
+    if (!res.ok || !json) {
+      return {
+        success: false,
+        message: extractErrorMessage(json, res, "تعذر تعديل الإنجاز، يرجى مراجعة البيانات."),
+      };
+    }
+
+    return {
+      success: true,
+      data: json.data ? normalizeAchievementItem(json.data) : undefined,
+      message: json.message || "تم تحديث الإنجاز بنجاح!",
+    };
+  } catch (err) {
+    console.error("Failed to update achievement:", err);
     return {
       success: false,
       message: "حدث خطأ أثناء الاتصال بالخادم.",
@@ -291,15 +374,83 @@ export async function deleteMemberAchievementApi(id: string): Promise<{ success:
       credentials: "same-origin",
     });
 
-    const json = await res.json();
+    const json = await safeJsonParse<{ message?: string }>(res);
     if (!res.ok) {
-      return { success: false, message: json?.message || "تعذر حذف الإنجاز." };
+      return { success: false, message: extractErrorMessage(json, res, "تعذر حذف الإنجاز.") };
     }
 
     return { success: true, message: json?.message || "تم حذف الإنجاز." };
   } catch (err) {
     console.error("Failed to delete achievement:", err);
     return { success: false, message: "حدث خطأ في الاتصال بالخادم." };
+  }
+}
+
+/**
+ * Admin: Fetch ALL students' achievements with stats & filters
+ */
+export async function getAdminAllAchievementsApi(params?: {
+  search?: string;
+  category?: string;
+  hasImages?: boolean;
+  memberId?: string | number;
+}): Promise<{
+  success: boolean;
+  data: MemberAchievementItem[];
+  stats: AdminAchievementsStats;
+  message?: string;
+}> {
+  const emptyStats: AdminAchievementsStats = {
+    total: 0,
+    unique_students: 0,
+    with_images: 0,
+    total_images: 0,
+  };
+  try {
+    const query = new URLSearchParams();
+    if (params?.search?.trim()) query.set("search", params.search.trim());
+    if (params?.category && params.category !== "all") query.set("category", params.category);
+    if (params?.hasImages) query.set("has_images", "1");
+    if (params?.memberId) query.set("member_id", String(params.memberId));
+
+    const qs = query.toString() ? `?${query.toString()}` : "";
+    const res = await fetch(`${API_BASE_URL}/admin/achievements${qs}`, {
+      method: "GET",
+      headers: getAdminHeaders(),
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+
+    const json = await safeJsonParse<{
+      success?: boolean;
+      data?: MemberAchievementItem[];
+      stats?: AdminAchievementsStats;
+      message?: string;
+    }>(res);
+
+    if (!res.ok || !json) {
+      return {
+        success: false,
+        data: [],
+        stats: emptyStats,
+        message: extractErrorMessage(json, res, "تعذر تحميل إنجازات الطلاب."),
+      };
+    }
+
+    const list = Array.isArray(json.data) ? json.data : [];
+    return {
+      success: true,
+      data: list.map(normalizeAchievementItem),
+      stats: json.stats || emptyStats,
+    };
+  } catch (err) {
+    console.error("Failed to fetch all student achievements:", err);
+    return {
+      success: false,
+      data: [],
+      stats: emptyStats,
+      message: "حدث خطأ أثناء الاتصال بالخادم.",
+    };
   }
 }
 
@@ -317,8 +468,8 @@ export async function getAdminMemberAchievementsApi(memberId: string | number): 
     });
 
     if (!res.ok) return [];
-    const json = await res.json();
-    const list = Array.isArray(json?.data) ? (json.data as MemberAchievementItem[]) : [];
+    const json = await safeJsonParse<{ data?: MemberAchievementItem[] }>(res);
+    const list = Array.isArray(json?.data) ? json.data : [];
     return list.map(normalizeAchievementItem);
   } catch (err) {
     console.error("Failed to fetch member achievements for admin:", err);
@@ -334,19 +485,8 @@ export async function createAdminMemberAchievementApi(
   payload: CreateAchievementPayload
 ): Promise<{ success: boolean; data?: MemberAchievementItem; message?: string }> {
   try {
-    if (payload.images && payload.images.length > 0) {
-      payload.images = await Promise.all(
-        payload.images.map((img) => compressImageClientSide(img))
-      );
-    } else if (payload.image instanceof File) {
-      try {
-        payload.image = await compressImageClientSide(payload.image);
-      } catch {
-        // fallback to raw file
-      }
-    }
-
-    const { body, headers } = buildAchievementBody(payload);
+    const compressed = await compressPayloadImages(payload);
+    const { body, headers } = buildAchievementBody(compressed, false);
     const adminHeaders = getAdminHeaders(headers);
 
     const res = await fetch(`${API_BASE_URL}/admin/members/${memberId}/achievements`, {
@@ -356,18 +496,53 @@ export async function createAdminMemberAchievementApi(
       body,
     });
 
-    const json = await res.json();
-    if (!res.ok) {
-      return { success: false, message: json?.message || "تعذر حفظ الإنجاز." };
+    const json = await safeJsonParse<{ data?: MemberAchievementItem; message?: string }>(res);
+    if (!res.ok || !json) {
+      return { success: false, message: extractErrorMessage(json, res, "تعذر حفظ الإنجاز.") };
     }
 
     return {
       success: true,
-      data: json?.data ? normalizeAchievementItem(json.data as MemberAchievementItem) : undefined,
-      message: json?.message || "تم حفظ الإنجاز للعضو بنجاح!",
+      data: json.data ? normalizeAchievementItem(json.data) : undefined,
+      message: json.message || "تم حفظ الإنجاز للعضو بنجاح!",
     };
   } catch (err) {
     console.error("Failed to add achievement by admin:", err);
+    return { success: false, message: "حدث خطأ في الاتصال بالسيرفر." };
+  }
+}
+
+/**
+ * Admin: Update an achievement (text, cover, add/remove images)
+ */
+export async function updateAdminAchievementApi(
+  id: string,
+  payload: UpdateAchievementPayload
+): Promise<{ success: boolean; data?: MemberAchievementItem; message?: string }> {
+  try {
+    const compressed = await compressPayloadImages(payload);
+    const { body, headers } = buildAchievementBody(compressed, true);
+    const adminHeaders = getAdminHeaders(headers);
+
+    const res = await fetch(`${API_BASE_URL}/admin/achievements/${id}`, {
+      method: "POST",
+      headers: adminHeaders,
+      credentials: "same-origin",
+      body,
+    });
+
+    const json = await safeJsonParse<{ data?: MemberAchievementItem; message?: string }>(res);
+    if (!res.ok || !json) {
+      return { success: false, message: extractErrorMessage(json, res, "تعذر تعديل الإنجاز.") };
+    }
+
+    return {
+      success: true,
+      data: json.data ? normalizeAchievementItem(json.data) : undefined,
+      message: json.message || "تم تحديث الإنجاز بنجاح!",
+    };
+  } catch (err) {
+    console.error("Failed to update achievement by admin:", err);
     return { success: false, message: "حدث خطأ في الاتصال بالسيرفر." };
   }
 }
@@ -381,11 +556,12 @@ export async function deleteAdminMemberAchievementApi(id: string): Promise<{ suc
     const res = await fetch(`${API_BASE_URL}/admin/achievements/${id}`, {
       method: "DELETE",
       headers,
+      credentials: "same-origin",
     });
 
-    const json = await res.json().catch(() => null);
+    const json = await safeJsonParse<{ message?: string }>(res);
     if (!res.ok) {
-      return { success: false, message: json?.message || "تعذر حذف الإنجاز." };
+      return { success: false, message: extractErrorMessage(json, res, "تعذر حذف الإنجاز.") };
     }
     return { success: true, message: json?.message || "تم حذف الإنجاز." };
   } catch (err) {

@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { sanitizeExternalUrl } from "@/utils/url";
 import {
   ExternalLink,
   Trash2,
+  Edit2,
   Calendar,
   Sparkles,
   CheckCircle2,
@@ -15,6 +17,7 @@ import {
   Star,
   Maximize2,
   Quote,
+  User,
 } from "lucide-react";
 import {
   MemberAchievementItem,
@@ -26,6 +29,7 @@ export interface AchievementDetailsModalProps {
   item: MemberAchievementItem | null;
   isOpen: boolean;
   onClose: () => void;
+  onEdit?: (item: MemberAchievementItem) => void;
   onDelete?: (id: string, title: string) => void;
   canDelete?: boolean;
 }
@@ -34,6 +38,7 @@ export function AchievementDetailsModal({
   item,
   isOpen,
   onClose,
+  onEdit,
   onDelete,
   canDelete = true,
 }: AchievementDetailsModalProps) {
@@ -129,6 +134,7 @@ export function AchievementDetailsModal({
                     src={sanitizeExternalUrl(currentImage.url)}
                     alt={item.title}
                     className="max-h-full max-w-full object-contain transition-all duration-300"
+                    decoding="async"
                   />
                 ) : (
                   <div className="text-slate-400 text-xs font-medium">الصورة غير متوفرة</div>
@@ -233,6 +239,16 @@ export function AchievementDetailsModal({
               </h1>
 
               <div className="flex items-center gap-3 text-[11px] sm:text-xs text-slate-500 flex-wrap">
+                {item.member && (
+                  <Link
+                    href={`/admin/members/${item.member.id}`}
+                    className="inline-flex items-center gap-1 font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-0.5 rounded-lg border border-emerald-200 transition-colors"
+                  >
+                    <User className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>{item.member.name}</span>
+                  </Link>
+                )}
+
                 {item.date_achieved && (
                   <div className="flex items-center gap-1 font-bold font-mono">
                     <Calendar className="w-3.5 h-3.5 text-emerald-600" />
@@ -336,21 +352,35 @@ export function AchievementDetailsModal({
         </div>
 
         {/* ── Modal Footer ── */}
-        <div className="p-3.5 sm:p-4 border-t border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
-          {canDelete && onDelete ? (
-            <button
-              type="button"
-              onClick={() => {
-                onDelete(item.id, item.title);
-              }}
-              className="text-xs font-bold text-rose-600 hover:text-rose-800 flex items-center gap-1.5 px-3 py-1.5 rounded-xl hover:bg-rose-50 transition-colors cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>حذف هذا الإنجاز</span>
-            </button>
-          ) : (
-            <span />
-          )}
+        <div className="p-3.5 sm:p-4 border-t border-slate-100 flex items-center justify-between gap-2 bg-slate-50 shrink-0">
+          <div className="flex items-center gap-2">
+            {onEdit && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onEdit(item);
+                }}
+                className="text-xs font-bold text-emerald-700 hover:text-emerald-900 flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors cursor-pointer"
+              >
+                <Edit2 className="w-3.5 h-3.5" />
+                <span>تعديل</span>
+              </button>
+            )}
+
+            {canDelete && onDelete && (
+              <button
+                type="button"
+                onClick={() => {
+                  onDelete(item.id, item.title);
+                }}
+                className="text-xs font-bold text-rose-600 hover:text-rose-800 flex items-center gap-1.5 px-3 py-1.5 rounded-xl hover:bg-rose-50 transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>حذف هذا الإنجاز</span>
+              </button>
+            )}
+          </div>
 
           <button
             type="button"
