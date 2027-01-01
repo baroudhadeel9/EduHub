@@ -75,13 +75,20 @@ export function AchievementDetailsModal({
   useEffect(() => {
     if (!isOpen || !item) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      if (e.key === "ArrowLeft") handleNextImage();
-      if (e.key === "ArrowRight") handlePrevImage();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (images.length <= 1) return;
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        if (e.key === "ArrowLeft") handleNextImage();
+        if (e.key === "ArrowRight") handlePrevImage();
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, item, onClose, handleNextImage, handlePrevImage]);
+  }, [isOpen, item, images.length, onClose, handleNextImage, handlePrevImage]);
 
   if (!isOpen || !item) return null;
 
@@ -91,10 +98,16 @@ export function AchievementDetailsModal({
   const currentImage = images[activeImageIndex] || null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-0 sm:p-4 md:p-6 overflow-y-auto animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-0 sm:p-4 md:p-6 overflow-y-auto animate-in fade-in duration-200"
+      onClick={onClose}
+    >
       <div
+        role="dialog"
+        aria-modal="true"
         dir="rtl"
         className="bg-white rounded-none sm:rounded-3xl max-w-4xl w-full shadow-2xl border-0 sm:border border-slate-200 overflow-hidden relative animate-in zoom-in-95 duration-200 flex flex-col h-full sm:h-auto sm:max-h-[92vh]"
+        onClick={(e) => e.stopPropagation()}
       >
         {/* ── Modal Top Header ── */}
         <div className="p-3.5 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-2.5 bg-white shrink-0 z-20">

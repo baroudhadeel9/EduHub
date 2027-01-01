@@ -170,14 +170,15 @@ export function AchievementCard({
           )}
 
           {/* Skills Chips */}
-          {item.skills_used && (
-            <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 pt-0.5">
-              {item.skills_used
-                .split(/[,،]/)
-                .map((s) => s.trim())
-                .filter(Boolean)
-                .slice(0, 4)
-                .map((skill, idx) => (
+          {item.skills_used && (() => {
+            const skillList = item.skills_used
+              .split(/[,،]/)
+              .map((s) => s.trim())
+              .filter(Boolean);
+            if (skillList.length === 0) return null;
+            return (
+              <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 pt-0.5">
+                {skillList.slice(0, 4).map((skill, idx) => (
                   <span
                     key={idx}
                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200/70"
@@ -186,13 +187,14 @@ export function AchievementCard({
                     <span>{skill}</span>
                   </span>
                 ))}
-              {item.skills_used.split(/[,،]/).length > 4 && (
-                <span className="text-[10px] text-slate-400 font-bold px-1">
-                  +{item.skills_used.split(/[,،]/).length - 4}
-                </span>
-              )}
-            </div>
-          )}
+                {skillList.length > 4 && (
+                  <span className="text-[10px] text-slate-400 font-bold px-1">
+                    +{skillList.length - 4}
+                  </span>
+                )}
+              </div>
+            );
+          })()}
 
           {/* EduHub Impact Quote Preview in Card */}
           {item.eduhub_impact_note && (

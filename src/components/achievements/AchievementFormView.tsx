@@ -91,10 +91,10 @@ export function AchievementFormView({
     e.target.value = "";
     if (!files.length) return;
 
-    const allowedMimes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    const allowedMimes = ["image/jpeg", "image/png", "image/webp"];
     const invalidFile = files.find((f) => !allowedMimes.includes(f.type.toLowerCase()));
     if (invalidFile) {
-      setFormError("يرجى اختيار صور صالحة بصيغ JPG أو PNG أو WebP أو GIF فقط.");
+      setFormError("يرجى اختيار صور صالحة بصيغ JPG أو PNG أو WebP فقط.");
       return;
     }
     const oversizedFile = files.find((f) => f.size > 10 * 1024 * 1024);
@@ -354,7 +354,7 @@ export function AchievementFormView({
 
           <input
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
+            accept="image/jpeg,image/png,image/webp"
             multiple
             id="multiAchievementImagesPage"
             onChange={handleFilesChange}
