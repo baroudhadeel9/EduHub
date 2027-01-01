@@ -39,6 +39,7 @@ export function AchievementFormView({
   const isEditing = Boolean(initialItem);
 
   const [title, setTitle] = useState(() => initialItem?.title || "");
+  const [titleEn, setTitleEn] = useState(() => initialItem?.title_en || "");
   const [category, setCategory] = useState(() => initialItem?.category || "project");
   const [dateAchieved, setDateAchieved] = useState(() => {
     if (initialItem?.date_achieved) return initialItem.date_achieved;
@@ -56,7 +57,9 @@ export function AchievementFormView({
   const [linkUrl, setLinkUrl] = useState(() => initialItem?.link_url || "");
   const [skillsUsed, setSkillsUsed] = useState(() => initialItem?.skills_used || "");
   const [description, setDescription] = useState(() => initialItem?.description || "");
+  const [descriptionEn, setDescriptionEn] = useState(() => initialItem?.description_en || "");
   const [eduhubImpactNote, setEduhubImpactNote] = useState(() => initialItem?.eduhub_impact_note || "");
+  const [eduhubImpactNoteEn, setEduhubImpactNoteEn] = useState(() => initialItem?.eduhub_impact_note_en || "");
 
   // Existing gallery images (only numeric DB IDs can be removed individually)
   const [existingImages, setExistingImages] = useState<AchievementImageItem[]>(() =>
@@ -173,12 +176,15 @@ export function AchievementFormView({
 
     const payload: CreateAchievementPayload & UpdateAchievementPayload = {
       title: title.trim(),
+      title_en: titleEn.trim(),
       category,
       date_achieved: dateAchieved || undefined,
       link_url: linkUrl.trim(),
       skills_used: skillsUsed.trim(),
       description: description.trim(),
+      description_en: descriptionEn.trim(),
       eduhub_impact_note: eduhubImpactNote.trim(),
+      eduhub_impact_note_en: eduhubImpactNoteEn.trim(),
       images: selectedFiles,
       cover_index: coverIndex,
       ...(isEditing
@@ -263,18 +269,38 @@ export function AchievementFormView({
             </h3>
           </div>
 
-          <div>
-            <label className="block text-xs sm:text-sm font-bold text-slate-700 mb-1.5">
-              عنوان الإنجاز أو اسم المشروع *
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="مثال: منصة تجارة إلكترونية متكاملة، تطبيق حجز مواعيد، عقد عمل حر مع شركة تقنية..."
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs sm:text-sm font-bold text-slate-700 mb-1.5">
+                عنوان الإنجاز أو اسم المشروع (عربي) *
+              </label>
+              <input
+                type="text"
+                required
+                dir="rtl"
+                placeholder="مثال: منصة تجارة إلكترونية متكاملة، عقد عمل حر..."
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
+              />
+            </div>
+
+            <div>
+              <label className="flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-slate-700 mb-1.5">
+                <span>عنوان الإنجاز بالإنجليزية (اختياري)</span>
+                <span className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-black">
+                  EN
+                </span>
+              </label>
+              <input
+                type="text"
+                dir="ltr"
+                placeholder="e.g. Full-Stack E-Commerce Platform, Freelance Contract..."
+                value={titleEn}
+                onChange={(e) => setTitleEn(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 bg-white"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -493,17 +519,37 @@ export function AchievementFormView({
             </h3>
           </div>
 
-          <div>
-            <label className="block text-xs sm:text-sm font-bold text-slate-700 mb-1.5">
-              الوصف والمهام المنجزة
-            </label>
-            <textarea
-              rows={4}
-              placeholder="اشرح فكرة المشروع، مخرجاته النهائية، دورك فيه، أو المشكلة التي قام بحلها..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white resize-none leading-relaxed"
-            />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs sm:text-sm font-bold text-slate-700 mb-1.5">
+                الوصف والمهام المنجزة (عربي)
+              </label>
+              <textarea
+                rows={4}
+                dir="rtl"
+                placeholder="اشرح فكرة المشروع، مخرجاته النهائية، دورك فيه، أو المشكلة التي قام بحلها..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white resize-none leading-relaxed"
+              />
+            </div>
+
+            <div>
+              <label className="flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-slate-700 mb-1.5">
+                <span>وصف المشروع بالإنجليزية (اختياري)</span>
+                <span className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-black">
+                  EN
+                </span>
+              </label>
+              <textarea
+                rows={4}
+                dir="ltr"
+                placeholder="Explain your project idea, deliverables, your role, or the problem it solved..."
+                value={descriptionEn}
+                onChange={(e) => setDescriptionEn(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 bg-white resize-none leading-relaxed"
+              />
+            </div>
           </div>
         </div>
 
@@ -520,17 +566,37 @@ export function AchievementFormView({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs sm:text-sm font-bold text-slate-800 mb-1.5">
-              كيف ساهمت مساحة EduHub في تحقيق هذا الإنجاز؟ (اختياري)
-            </label>
-            <textarea
-              rows={4}
-              placeholder="اكتب كيف ساعدتك مساحة EduHub (الكهرباء المستمرة، الإنترنت السريع، الهدوء وبيئة التركيز، نصائح الزملاء، أو تسليم المشروع في موعده)..."
-              value={eduhubImpactNote}
-              onChange={(e) => setEduhubImpactNote(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-emerald-200 focus:border-emerald-500 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 bg-white resize-none leading-relaxed"
-            />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs sm:text-sm font-bold text-slate-800 mb-1.5">
+                كيف ساهمت مساحة EduHub في تحقيق هذا الإنجاز؟ (عربي - اختياري)
+              </label>
+              <textarea
+                rows={4}
+                dir="rtl"
+                placeholder="اكتب كيف ساعدتك مساحة EduHub (الكهرباء المستمرة، الإنترنت السريع، الهدوء وبيئة التركيز، نصائح الزملاء، أو تسليم المشروع في موعده)..."
+                value={eduhubImpactNote}
+                onChange={(e) => setEduhubImpactNote(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl border border-emerald-200 focus:border-emerald-500 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 bg-white resize-none leading-relaxed"
+              />
+            </div>
+
+            <div>
+              <label className="flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-slate-800 mb-1.5">
+                <span>أثر مساحة EduHub بالإنجليزية (اختياري)</span>
+                <span className="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-black">
+                  EN
+                </span>
+              </label>
+              <textarea
+                rows={4}
+                dir="ltr"
+                placeholder="How did EduHub help you achieve this milestone (continuous power, fast internet, focus environment, mentorship, or meeting deadlines)..."
+                value={eduhubImpactNoteEn}
+                onChange={(e) => setEduhubImpactNoteEn(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl border border-sky-200 focus:border-sky-500 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500/20 bg-white resize-none leading-relaxed"
+              />
+            </div>
           </div>
         </div>
 

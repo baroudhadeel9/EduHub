@@ -250,6 +250,17 @@ export function AchievementDetailsModal({
               <h1 className="text-lg sm:text-2xl font-black text-[#0c2340] leading-snug">
                 {item.title}
               </h1>
+              {item.title_en?.trim() && (
+                <p
+                  dir="ltr"
+                  className="text-xs sm:text-sm font-bold text-sky-800 flex items-center gap-1.5 text-left"
+                >
+                  <span className="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-[10px] font-black shrink-0">
+                    EN
+                  </span>
+                  <span>{item.title_en}</span>
+                </p>
+              )}
 
               <div className="flex items-center gap-3 text-[11px] sm:text-xs text-slate-500 flex-wrap">
                 {item.member && (
@@ -290,6 +301,17 @@ export function AchievementDetailsModal({
                   لم يتم تدوين وصف إضافي لهذا المشروع.
                 </p>
               )}
+              {item.description_en?.trim() && (
+                <div
+                  dir="ltr"
+                  className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line bg-sky-50/50 p-3.5 sm:p-4 rounded-2xl border border-sky-200/80 text-left space-y-1"
+                >
+                  <span className="inline-block px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-black">
+                    English
+                  </span>
+                  <p>{item.description_en}</p>
+                </div>
+              )}
             </div>
 
             {/* Skills & Technologies Section */}
@@ -317,7 +339,7 @@ export function AchievementDetailsModal({
             )}
 
             {/* ── EduHub Gaza Impact Showcase Box ── */}
-            {item.eduhub_impact_note && (
+            {(item.eduhub_impact_note || item.eduhub_impact_note_en?.trim()) && (
               <div className="p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-emerald-50/80 via-teal-50/40 to-sky-50/60 border border-emerald-200/90 shadow-2xs space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2.5">
@@ -338,12 +360,27 @@ export function AchievementDetailsModal({
                   </span>
                 </div>
 
-                <div className="flex items-start gap-3 bg-white/95 p-3.5 sm:p-4 rounded-xl sm:rounded-2xl border border-emerald-100 shadow-2xs">
-                  <Quote className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed italic whitespace-pre-line font-medium">
-                    &quot;{item.eduhub_impact_note}&quot;
-                  </p>
-                </div>
+                {item.eduhub_impact_note && (
+                  <div className="flex items-start gap-3 bg-white/95 p-3.5 sm:p-4 rounded-xl sm:rounded-2xl border border-emerald-100 shadow-2xs">
+                    <Quote className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                    <p className="text-xs sm:text-sm text-slate-700 leading-relaxed italic whitespace-pre-line font-medium">
+                      &quot;{item.eduhub_impact_note}&quot;
+                    </p>
+                  </div>
+                )}
+                {item.eduhub_impact_note_en?.trim() && (
+                  <div
+                    dir="ltr"
+                    className="flex items-start gap-2.5 bg-white/95 p-3.5 sm:p-4 rounded-xl sm:rounded-2xl border border-sky-200/80 shadow-2xs text-left"
+                  >
+                    <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-black shrink-0 mt-0.5">
+                      EN
+                    </span>
+                    <p className="text-xs sm:text-sm text-slate-700 leading-relaxed italic whitespace-pre-line font-medium">
+                      &quot;{item.eduhub_impact_note_en}&quot;
+                    </p>
+                  </div>
+                )}
               </div>
             )}
 

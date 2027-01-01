@@ -87,13 +87,16 @@ export interface UpdateFeaturedAchievementPayload {
 
 export interface CreateAchievementPayload {
   title: string;
+  title_en?: string;
   category: string;
   description?: string;
+  description_en?: string;
   date_achieved?: string;
   link_url?: string;
   skills_used?: string;
   eduhub_impact_tags?: string;
   eduhub_impact_note?: string;
+  eduhub_impact_note_en?: string;
   cover_index?: number;
   image?: File | null;
   images?: File[];
@@ -179,13 +182,18 @@ function buildAchievementBody(
   if (useMultipart) {
     const formData = new FormData();
     formData.append("title", payload.title);
+    if (payload.title_en !== undefined) formData.append("title_en", payload.title_en);
     formData.append("category", payload.category);
     formData.append("description", payload.description ?? "");
+    if (payload.description_en !== undefined) formData.append("description_en", payload.description_en);
     if (payload.date_achieved) formData.append("date_achieved", payload.date_achieved);
     formData.append("link_url", payload.link_url ?? "");
     formData.append("skills_used", payload.skills_used ?? "");
     formData.append("eduhub_impact_tags", payload.eduhub_impact_tags ?? "");
     formData.append("eduhub_impact_note", payload.eduhub_impact_note ?? "");
+    if (payload.eduhub_impact_note_en !== undefined) {
+      formData.append("eduhub_impact_note_en", payload.eduhub_impact_note_en);
+    }
 
     if (typeof payload.cover_index === "number") {
       formData.append("cover_index", String(payload.cover_index));

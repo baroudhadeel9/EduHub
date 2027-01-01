@@ -123,7 +123,13 @@ export function AchievementCard({
       <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between space-y-3 sm:space-y-4">
         <div className="space-y-2">
           {/* Header Row: Student badge (admin view) + Featured rank + Title */}
-          {(showMemberBadge && item.member) || (showMemberBadge && item.is_highlighted) ? (
+          {(showMemberBadge && item.member) ||
+          (showMemberBadge && item.is_highlighted) ||
+          Boolean(
+            item.title_en?.trim() ||
+              item.description_en?.trim() ||
+              item.eduhub_impact_note_en?.trim()
+          ) ? (
             <div className="flex flex-wrap items-center gap-1.5">
               {showMemberBadge && item.member && (
                 <Link
@@ -138,6 +144,15 @@ export function AchievementCard({
                 <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black shrink-0">
                   <Star className="w-3 h-3 fill-amber-500 text-amber-600" />
                   <span>بالرئيسية #{item.featured_order || 1}</span>
+                </span>
+              )}
+              {Boolean(
+                item.title_en?.trim() ||
+                  item.description_en?.trim() ||
+                  item.eduhub_impact_note_en?.trim()
+              ) && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 text-[10px] font-black shrink-0">
+                  AR + EN
                 </span>
               )}
             </div>
@@ -197,14 +212,17 @@ export function AchievementCard({
           })()}
 
           {/* EduHub Impact Quote Preview in Card */}
-          {item.eduhub_impact_note && (
+          {(item.eduhub_impact_note || item.eduhub_impact_note_en?.trim()) && (
             <div className="pt-2 border-t border-slate-100/90">
               <div className="flex items-center gap-1.5 text-[10.5px] font-black text-emerald-800 mb-1">
                 <Sparkles className="w-3 h-3 text-emerald-600 shrink-0" />
                 <span>أثر حاضنة مساحة EduHub:</span>
               </div>
-              <p className="text-[11px] text-slate-600 italic line-clamp-2 bg-emerald-50/60 p-2 sm:p-2.5 rounded-xl border border-emerald-100/80 leading-relaxed font-medium">
-                "{item.eduhub_impact_note}"
+              <p
+                dir="auto"
+                className="text-[11px] text-slate-600 italic line-clamp-2 bg-emerald-50/60 p-2 sm:p-2.5 rounded-xl border border-emerald-100/80 leading-relaxed font-medium"
+              >
+                &ldquo;{item.eduhub_impact_note || item.eduhub_impact_note_en}&rdquo;
               </p>
             </div>
           )}
