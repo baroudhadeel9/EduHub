@@ -17,6 +17,7 @@ const PillarsSection = dynamic(() => import("@/components/PillarsSection"));
 const TransparencyWall = dynamic(() => import("@/components/TransparencyWall"));
 const BookingSection = dynamic(() => import("@/components/BookingSection"));
 const EventsSection = dynamic(() => import("@/components/EventsSection"));
+const FeaturedAchievementsSection = dynamic(() => import("@/components/FeaturedAchievementsSection"));
 const StoriesSection = dynamic(() => import("@/components/StoriesSection"));
 const FaqSection = dynamic(() => import("@/components/FaqSection"));
 const CtaBanner = dynamic(() => import("@/components/CtaBanner"));
@@ -77,7 +78,12 @@ export default function HomePageClient({ previewCmsPayload }: HomePageClientProp
       case "booking":
         return <BookingSection key="booking" />;
       case "events":
-        return <EventsSection key="events" />;
+        return (
+          <React.Fragment key="events">
+            <EventsSection />
+            <FeaturedAchievementsSection />
+          </React.Fragment>
+        );
       case "stories":
         return <StoriesSection key="stories" />;
       case "faq":

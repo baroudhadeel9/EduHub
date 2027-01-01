@@ -14,6 +14,7 @@ import {
   Layers,
   Loader2,
   User,
+  Star,
 } from "lucide-react";
 import { MemberAchievementItem } from "@/services/achievements";
 import { CATEGORY_METAS } from "./AchievementShowcase";
@@ -26,6 +27,7 @@ export interface AchievementCardProps {
   onOpenDetails: (item: MemberAchievementItem) => void;
   onEdit?: (item: MemberAchievementItem) => void;
   onDelete?: (id: string, title: string) => void;
+  onToggleFeatured?: (item: MemberAchievementItem) => void;
   isDeleting?: boolean;
   canDelete?: boolean;
   showMemberBadge?: boolean;
@@ -36,6 +38,7 @@ export function AchievementCard({
   onOpenDetails,
   onEdit,
   onDelete,
+  onToggleFeatured,
   isDeleting,
   canDelete = true,
   showMemberBadge = false,
@@ -119,16 +122,26 @@ export function AchievementCard({
       {/* ── Card Body Details ── */}
       <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between space-y-3 sm:space-y-4">
         <div className="space-y-2">
-          {/* Header Row: Student badge (admin view) + Title */}
-          {showMemberBadge && item.member && (
-            <Link
-              href={`/admin/members/${item.member.id}`}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200/80 text-[11px] font-bold transition-colors max-w-full"
-            >
-              <User className="w-3 h-3 text-emerald-600 shrink-0" />
-              <span className="truncate">{item.member.name}</span>
-            </Link>
-          )}
+          {/* Header Row: Student badge (admin view) + Featured rank + Title */}
+          {(showMemberBadge && item.member) || (showMemberBadge && item.is_highlighted) ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {showMemberBadge && item.member && (
+                <Link
+                  href={`/admin/members/${item.member.id}`}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200/80 text-[11px] font-bold transition-colors max-w-full"
+                >
+                  <User className="w-3 h-3 text-emerald-600 shrink-0" />
+                  <span className="truncate">{item.member.name}</span>
+                </Link>
+              )}
+              {showMemberBadge && item.is_highlighted && (
+                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black shrink-0">
+                  <Star className="w-3 h-3 fill-amber-500 text-amber-600" />
+                  <span>بالرئيسية #{item.featured_order || 1}</span>
+                </span>
+              )}
+            </div>
+          ) : null}
 
           <h3
             onClick={() => onOpenDetails(item)}
@@ -222,6 +235,21 @@ export function AchievementCard({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            {onToggleFeatured && (
+              <button
+                type="button"
+                onClick={() => onToggleFeatured(item)}
+                className={`p-2 sm:p-2.5 rounded-xl transition-colors cursor-pointer ${
+                  item.is_highlighted
+                    ? "text-amber-600 bg-amber-50 hover:bg-amber-100 border border-amber-200"
+                    : "text-slate-400 hover:text-amber-600 hover:bg-amber-50"
+                }`}
+                title={item.is_highlighted ? "تعديل الظهور في الصفحة الرئيسية" : "نشر في الصفحة الرئيسية"}
+              >
+                <Star className={`w-4 h-4 ${item.is_highlighted ? "fill-amber-400" : ""}`} />
+              </button>
+            )}
+
             {onEdit && (
               <button
                 type="button"

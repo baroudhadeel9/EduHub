@@ -20,8 +20,10 @@ export interface AchievementMemberSummary {
 export interface MemberAchievementItem {
   id: string;
   title: string;
+  title_en?: string | null;
   category: "project" | "freelance_job" | "certificate" | "employment" | "competition" | "other" | string;
   description: string;
+  description_en?: string | null;
   date_achieved: string;
   link_url?: string | null;
   image_url?: string | null;
@@ -30,18 +32,57 @@ export interface MemberAchievementItem {
   images?: AchievementImageItem[];
   images_count?: number;
   skills_used?: string;
+  is_highlighted?: boolean;
+  featured_order?: number;
+  public_display_name?: string | null;
+  public_display_name_en?: string | null;
   eduhub_impact_tags?: string | null;
   eduhub_impact_note?: string | null;
+  eduhub_impact_note_en?: string | null;
   created_at?: string;
   updated_at?: string | null;
   member?: AchievementMemberSummary | null;
 }
 
+export interface FeaturedAchievementItem {
+  id: string;
+  student_name: string;
+  student_name_en?: string | null;
+  title: string;
+  title_en?: string | null;
+  category: string;
+  category_label: string;
+  category_label_en: string;
+  description: string;
+  description_en?: string | null;
+  eduhub_impact_note: string;
+  eduhub_impact_note_en?: string | null;
+  date_achieved: string;
+  date_badge: string;
+  date_badge_en: string;
+  featured_order: number;
+  cover_image_url?: string | null;
+  image_url?: string | null;
+  images: AchievementImageItem[];
+  images_count: number;
+}
+
 export interface AdminAchievementsStats {
   total: number;
   unique_students: number;
+  featured_count: number;
   with_images: number;
   total_images: number;
+}
+
+export interface UpdateFeaturedAchievementPayload {
+  is_highlighted: boolean;
+  featured_order?: number | null;
+  public_display_name?: string | null;
+  public_display_name_en?: string | null;
+  title_en?: string | null;
+  description_en?: string | null;
+  eduhub_impact_note_en?: string | null;
 }
 
 export interface CreateAchievementPayload {
@@ -393,6 +434,7 @@ export async function getAdminAllAchievementsApi(params?: {
   search?: string;
   category?: string;
   hasImages?: boolean;
+  featured?: boolean;
   memberId?: string | number;
 }): Promise<{
   success: boolean;
@@ -403,6 +445,7 @@ export async function getAdminAllAchievementsApi(params?: {
   const emptyStats: AdminAchievementsStats = {
     total: 0,
     unique_students: 0,
+    featured_count: 0,
     with_images: 0,
     total_images: 0,
   };
@@ -411,6 +454,7 @@ export async function getAdminAllAchievementsApi(params?: {
     if (params?.search?.trim()) query.set("search", params.search.trim());
     if (params?.category && params.category !== "all") query.set("category", params.category);
     if (params?.hasImages) query.set("has_images", "1");
+    if (params?.featured) query.set("featured", "1");
     if (params?.memberId) query.set("member_id", String(params.memberId));
 
     const qs = query.toString() ? `?${query.toString()}` : "";
@@ -544,6 +588,100 @@ export async function updateAdminAchievementApi(
   } catch (err) {
     console.error("Failed to update achievement by admin:", err);
     return { success: false, message: "حدث خطأ في الاتصال بالسيرفر." };
+  }
+}
+
+/**
+ * Public: Fetch admin-highlighted achievements for the landing page
+ */
+export async function getPublicFeaturedAchievementsApi(): Promise<{
+  success: boolean;
+  data: FeaturedAchievementItem[];
+}> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/achievements/featured`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    });
+
+    if (!res.ok) {
+      return { success: false, data: [] };
+    }
+
+    const json = await safeJsonParse<{ success?: boolean; data?: FeaturedAchievementItem[] }>(res);
+    const list = Array.isArray(json?.data) ? json.data : [];
+    return { success: true, data: list };
+  } catch {
+    return { success: false, data: [] };
+  }
+}
+
+/**
+ * Admin: Publish / unpublish an achievement on the homepage with bilingual fields & order
+ */
+export async function updateAdminFeaturedAchievementApi(
+  id: string,
+  payload: UpdateFeaturedAchievementPayload
+): Promise<{ success: boolean; data?: MemberAchievementItem; message?: string }> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/admin/achievements/${id}/featured`, {
+      method: "PATCH",
+      headers: getAdminHeaders({ "Content-Type": "application/json" }),
+      credentials: "same-origin",
+      body: JSON.stringify(payload),
+    });
+
+    const json = await safeJsonParse<{ data?: MemberAchievementItem; message?: string }>(res);
+    if (!res.ok || !json) {
+      return {
+        success: false,
+        message: extractErrorMessage(json, res, "تعذر تحديث إعدادات النشر بالصفحة الرئيسية."),
+      };
+    }
+
+    return {
+      success: true,
+      data: json.data ? normalizeAchievementItem(json.data) : undefined,
+      message: json.message || "تم تحديث إعدادات الصفحة الرئيسية بنجاح!",
+    };
+  } catch (err) {
+    console.error("Failed to update featured achievement:", err);
+    return { success: false, message: "حدث خطأ أثناء الاتصال بالسيرفر." };
+  }
+}
+
+/**
+ * Admin: Persist homepage display order (1, 2, 3...) for featured achievements
+ */
+export async function reorderAdminFeaturedAchievementsApi(
+  orderedIds: string[]
+): Promise<{ success: boolean; data?: MemberAchievementItem[]; message?: string }> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/admin/achievements/reorder`, {
+      method: "POST",
+      headers: getAdminHeaders({ "Content-Type": "application/json" }),
+      credentials: "same-origin",
+      body: JSON.stringify({ ordered_ids: orderedIds.map((id) => Number(id)) }),
+    });
+
+    const json = await safeJsonParse<{ data?: MemberAchievementItem[]; message?: string }>(res);
+    if (!res.ok || !json) {
+      return {
+        success: false,
+        message: extractErrorMessage(json, res, "تعذر حفظ الترتيب."),
+      };
+    }
+
+    const list = Array.isArray(json.data) ? json.data.map(normalizeAchievementItem) : [];
+    return {
+      success: true,
+      data: list,
+      message: json.message || "تم حفظ الترتيب بنجاح!",
+    };
+  } catch (err) {
+    console.error("Failed to reorder featured achievements:", err);
+    return { success: false, message: "حدث خطأ أثناء الاتصال بالسيرفر." };
   }
 }
 
