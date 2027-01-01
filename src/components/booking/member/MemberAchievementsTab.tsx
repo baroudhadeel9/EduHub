@@ -119,7 +119,10 @@ export default function MemberAchievementsTab() {
   if (isCreating) {
     return (
       <AchievementFormView
-        onBack={() => setIsCreating(false)}
+        onBack={() => {
+          setIsCreating(false);
+          setFeedback(null);
+        }}
         onSubmit={handleCreate}
         isSubmitting={submitting}
         feedback={feedback}
@@ -132,7 +135,10 @@ export default function MemberAchievementsTab() {
       <AchievementFormView
         key={editingAchievement.id}
         initialItem={editingAchievement}
-        onBack={() => setEditingAchievement(null)}
+        onBack={() => {
+          setEditingAchievement(null);
+          setFeedback(null);
+        }}
         onSubmit={handleUpdate}
         isSubmitting={submitting}
         feedback={feedback}
@@ -163,7 +169,7 @@ export default function MemberAchievementsTab() {
             </p>
             <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-emerald-400 font-semibold pt-0.5">
               <Lock className="w-3 h-3 shrink-0" />
-              <span>خاص بك وبإدارة المساحة فقط لقياس الأثر وتوثيق قصص النجاح.</span>
+              <span>خاص بك وبإدارة المساحة، وقد تختار الإدارة عرض بعض الإنجازات في الصفحة الرئيسية بدون بياناتك الخاصة.</span>
             </div>
           </div>
 

@@ -277,6 +277,10 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
         });
         setEditingAchievement(null);
         setAchievementFeedback({ type: "success", message: res.message || "تم تعديل المشروع بنجاح!" });
+        try {
+          window.dispatchEvent(new Event("eduhub_featured_achievements_updated"));
+          localStorage.setItem("eduhub_featured_achievements_sync", String(Date.now()));
+        } catch {}
         setTimeout(() => setAchievementFeedback(null), 5000);
         return true;
       }
@@ -321,6 +325,10 @@ export default function MemberProfileView({ memberId }: MemberProfileViewProps) 
       if (selectedAchievement?.id === id) {
         setSelectedAchievement(null);
       }
+      try {
+        window.dispatchEvent(new Event("eduhub_featured_achievements_updated"));
+        localStorage.setItem("eduhub_featured_achievements_sync", String(Date.now()));
+      } catch {}
       setAchievementFeedback({ type: "success", message: "تم حذف الإنجاز بنجاح." });
       setTimeout(() => setAchievementFeedback(null), 4000);
     } else {
